@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum Gender {
+  MEN
+  WOMEN
+  UNISEX
+}
+
+enum PaymentMethod {
+  // Phase 1: Tehran cash on delivery.
+  CASH_ON_DELIVERY
+  // Phase 1: other cities, card-to-card after order/stock confirmation.
+  CARD_TO_CARD
+  // Reserved for the future payment gateway. Not usable yet.
+  GATEWAY
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_CARD_PAYMENT
+  PAID
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  // Email login is for testing until the SMS panel exists.
+  email        String?  @unique
+  // Phone becomes the primary login (SMS OTP) once the panel is set up.
+  phone        String?  @unique
+  passwordHash String?
+  name         String?
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model Product {
+  id           String           @id @default(cuid())
+  slug         String           @unique
+  nameFa       String
+  nameEn       String
+  brand        String
+  gender       Gender
+  description  String?
+  notes        String?
+  season       String?
+  imageUrl     String?
+  image50Url   String?
+  image100Url  String?
+  isActive     Boolean          @default(true)
+  isBestseller Boolean          @default(false)
+  isNew        Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  variants     ProductVariant[]
+
+  @@index([gender, isActive])
+}
+
+model ProductVariant {
+  id               String      @id @default(cuid())
+  productId        String
+  product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  volumeMl         Int
+  // Null means «قیمت به‌زودی» and the variant cannot be ordered.
+  // Prices are intentionally NOT seeded yet (Mahan, 2026-12-25).
+  priceToman       Int?
+  compareAtToman   Int?
+  stock            Int         @default(0)
+  orderItems       OrderItem[]
+
+  @@unique([productId, volumeMl])
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  userId        String?
+  user          User?         @relation(fields: [userId], references: [id])
+  customerName  String
+  phone         String
+  city          String
+  address       String
+  paymentMethod PaymentMethod
+  status        OrderStatus   @default(PENDING)
+  subtotalToman Int
+  discountToman Int           @default(0)
+  totalToman    Int
+  // Free atomizer gift when the basket has 2+ perfumes.
+  giftAtomizer  Boolean       @default(false)
+  discountCode  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id             String         @id @default(cuid())
+  orderId        String
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId      String
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  quantity       Int
+  unitPriceToman Int
+}
+
+model DiscountCode {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  percent   Int
+  isActive  Boolean   @default(true)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}

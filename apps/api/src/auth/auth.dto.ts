@@ -1,0 +1,40 @@
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+export class RegisterDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+}
+
+export class LoginDto {
+  @IsEmail()
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+}
+
+export class RequestOtpDto {
+  // Iranian mobile, e.g. 09123456789
+  @Matches(/^09\d{9}$/, { message: 'شماره موبایل معتبر نیست' })
+  phone!: string;
+}
+
+export class VerifyOtpDto {
+  @Matches(/^09\d{9}$/, { message: 'شماره موبایل معتبر نیست' })
+  phone!: string;
+
+  @Matches(/^\d{4,6}$/, { message: 'کد تأیید معتبر نیست' })
+  code!: string;
+}

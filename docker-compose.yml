@@ -1,0 +1,23 @@
+# PostgreSQL for local development (his laptop) and later the Iran server.
+# Host port 5433 (not 5432) to avoid clashing with other local projects.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mezonatr-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mezonatr
+      POSTGRES_PASSWORD: mezonatr_dev_password
+      POSTGRES_DB: mezonatr
+    ports:
+      - "5433:5432"
+    volumes:
+      - mezonatr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mezonatr -d mezonatr"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mezonatr_pgdata:
