@@ -158,12 +158,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             brand: product.brand,
             volumeMl: variant.volumeMl,
             priceToman,
-            imageUrl:
-              variant.volumeMl === 50
-                ? product.image50Url ?? product.imageUrl
-                : variant.volumeMl === 100
-                  ? product.image100Url ?? product.imageUrl
-                  : product.imageUrl,
+            // One photo per product: cart always shows the main shot.
+            imageUrl: product.imageUrl,
             stock: variant.stock,
             quantity: Math.min(quantity, variant.stock),
           },

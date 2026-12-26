@@ -3,6 +3,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import Header from '@/components/Header';
 import { StoreProvider } from '@/lib/store';
+// Self-hosted fonts (no CDN): Vazirmatn variable for Persian UI,
+// Cormorant Garamond for the Latin brand/product-name display accents.
+import '@fontsource-variable/vazirmatn';
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/500-italic.css';
 import './globals.css';
 
 export const metadata: Metadata = {

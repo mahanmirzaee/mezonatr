@@ -6,7 +6,6 @@ import {
   formatNumber,
   formatPrice,
   GENDER_LABEL,
-  imageForVolume,
   type Product,
 } from '@/lib/api';
 import { useStore } from '@/lib/store';
@@ -16,12 +15,11 @@ export default function ProductCard({ product }: { product: Product }) {
     useStore();
   const sorted = [...product.variants].sort((a, b) => a.volumeMl - b.volumeMl);
   const [volume, setVolume] = useState<number | null>(sorted[0]?.volumeMl ?? null);
-  // Photo starts on the main shot; tapping a volume swaps to that volume's photo.
-  const [photoVolume, setPhotoVolume] = useState<number | null>(null);
   const [added, setAdded] = useState(false);
 
   const selected = sorted.find((variant) => variant.volumeMl === volume) ?? sorted[0];
-  const image = imageForVolume(product, photoVolume);
+  // One photo per product: always the main shot, volume never swaps it.
+  const image = product.imageUrl;
   const priced = selected?.priceToman !== null && selected?.priceToman !== undefined;
   const inStock = (selected?.stock ?? 0) > 0;
   const wished = inWishlist(product.slug);
@@ -29,7 +27,6 @@ export default function ProductCard({ product }: { product: Product }) {
 
   function pickVolume(volumeMl: number) {
     setVolume(volumeMl);
-    setPhotoVolume(volumeMl);
     setAdded(false);
   }
 

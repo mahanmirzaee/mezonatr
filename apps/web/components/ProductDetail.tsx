@@ -6,7 +6,6 @@ import {
   formatNumber,
   formatPrice,
   GENDER_LABEL,
-  imageForVolume,
   type Product,
 } from '@/lib/api';
 import { useStore } from '@/lib/store';
@@ -16,7 +15,9 @@ export default function ProductDetail({ product }: { product: Product }) {
     useStore();
   const sorted = [...product.variants].sort((a, b) => a.volumeMl - b.volumeMl);
   const [volume, setVolume] = useState<number | null>(sorted[0]?.volumeMl ?? null);
-  const [photo, setPhoto] = useState<string | null>(product.imageUrl);
+  // One photo per product (user decision 2026-12-26): always the main shot,
+  // never switched by volume or thumbnails.
+  const photo = product.imageUrl;
   const [lightbox, setLightbox] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -26,16 +27,6 @@ export default function ProductDetail({ product }: { product: Product }) {
   const inStock = (selected?.stock ?? 0) > 0;
   const wished = inWishlist(product.slug);
   const compared = inCompare(product.slug);
-
-  const gallery = [
-    { src: product.imageUrl, label: 'عکس اصلی' },
-    { src: product.imageAltUrl, label: 'عکس دوم' },
-    { src: product.image50Url, label: 'حجم ۵۰ میل' },
-    { src: product.image100Url, label: 'حجم ۱۰۰ میل' },
-  ].filter(
-    (item, index, all) =>
-      item.src && all.findIndex((other) => other.src === item.src) === index,
-  ) as { src: string; label: string }[];
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -47,7 +38,6 @@ export default function ProductDetail({ product }: { product: Product }) {
 
   function pickVolume(volumeMl: number) {
     setVolume(volumeMl);
-    setPhoto(imageForVolume(product, volumeMl));
     setAdded(false);
   }
 
@@ -78,23 +68,6 @@ export default function ProductDetail({ product }: { product: Product }) {
           {product.isNew && <span className="badge">جدید</span>}
           {product.isBestseller && <span className="badge badge-gold">پرفروش</span>}
         </button>
-        {gallery.length > 1 && (
-          <div className="detail-thumbs" role="group" aria-label="عکس‌های محصول">
-            {gallery.map((item) => (
-              <button
-                key={item.src}
-                type="button"
-                className={photo === item.src ? 'thumb active' : 'thumb'}
-                onClick={() => setPhoto(item.src)}
-                aria-label={item.label}
-                aria-pressed={photo === item.src}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.src} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="detail-info">
