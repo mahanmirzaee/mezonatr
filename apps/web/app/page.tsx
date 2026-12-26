@@ -1,22 +1,69 @@
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
-import { fetchProducts } from '@/lib/api';
+import { fetchProducts, type Product } from '@/lib/api';
+
+// Always render against the live catalog (prices/stock change in admin).
+export const dynamic = 'force-dynamic';
+
+function ProductRow({
+  title,
+  href,
+  products,
+}: {
+  title: string;
+  href: string;
+  products: Product[];
+}) {
+  if (products.length === 0) return null;
+  return (
+    <section className="home-section reveal" aria-label={title}>
+      <div className="section-head">
+        <h2 className="section-title">{title}</h2>
+        <Link href={href} className="section-more">
+          مشاهده‌ی همه
+        </Link>
+      </div>
+      <div className="row-scroll">
+        {products.slice(0, 10).map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default async function HomePage() {
-  const { products, usingFallback } = await fetchProducts();
-  const featured = products.slice(0, 8);
+  const [bestsellers, newest, men, women, unisex] = await Promise.all([
+    fetchProducts({ bestseller: true }),
+    fetchProducts({ isNew: true, sort: 'newest' }),
+    fetchProducts({ gender: 'MEN' }),
+    fetchProducts({ gender: 'WOMEN' }),
+    fetchProducts({ gender: 'UNISEX' }),
+  ]);
+  const apiDown = !bestsellers.ok && !newest.ok && !men.ok && !women.ok && !unisex.ok;
+  const catalogEmpty =
+    !apiDown &&
+    [bestsellers, newest, men, women, unisex].every(
+      (result) => result.products.length === 0,
+    );
 
   return (
     <>
       <section className="hero">
+        <p className="hero-kicker">کالکشن عطر و ادکلن</p>
         <h1>مزون عطر</h1>
         <p>
-          عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل؛
-          با خرید دو عطر، یک اتومایزر هدیه بگیرید.
+          عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل؛ رایحه‌ی
+          دلخواهتان را با رایحه‌یاب پیدا کنید.
         </p>
-        <Link href="/products" className="hero-cta">
-          مشاهده‌ی محصولات
-        </Link>
+        <div className="hero-actions">
+          <Link href="/products" className="btn btn-primary btn-lg">
+            مشاهده‌ی محصولات
+          </Link>
+          <Link href="/finder" className="btn btn-ghost btn-lg">
+            رایحه‌یاب
+          </Link>
+        </div>
       </section>
 
       <section className="categories" aria-label="دسته‌بندی‌ها">
@@ -29,23 +76,59 @@ export default async function HomePage() {
           <small>رایحه‌های گلی، شیرین و لطیف</small>
         </Link>
         <Link href="/products?gender=UNISEX" className="category-card">
-          یونیسکس
+          عطر یونیسکس
           <small>برای همه‌ی سلیقه‌ها</small>
         </Link>
       </section>
 
-      {usingFallback && (
-        <p className="dev-banner">
-          حالت نمایشی توسعه: سرور محصولات هنوز کاتالوگ واقعی ندارد و این کارت‌ها نمونه‌اند.
+      <section className="gift-banner reveal" aria-label="هدیه‌ی خرید">
+        <h2>با خرید دو عطر، یک اتومایزر هدیه بگیرید</h2>
+        <p>
+          اتومایزر هدیه به‌صورت خودکار به سبد خرید دو عطر یا بیشتر اضافه
+          می‌شود.
+        </p>
+        <Link href="/products" className="btn btn-primary">
+          انتخاب عطر
+        </Link>
+      </section>
+
+      {apiDown && (
+        <p className="empty-state" role="alert">
+          ارتباط با سرور محصولات برقرار نشد؛ کمی بعد دوباره سر بزنید.
+        </p>
+      )}
+      {catalogEmpty && (
+        <p className="empty-state">
+          محصولات به‌زودی در فروشگاه قرار می‌گیرند؛ لطفاً کمی بعد دوباره سر
+          بزنید.
         </p>
       )}
 
-      <h2 className="section-title">منتخب مزون عطر</h2>
-      <section className="grid" aria-label="محصولات منتخب">
-        {featured.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
+      <ProductRow
+        title="پرفروش‌ترین‌ها"
+        href="/products?sort=bestseller"
+        products={bestsellers.products}
+      />
+      <ProductRow title="تازه‌ترین‌ها" href="/products?sort=newest" products={newest.products} />
+      <ProductRow title="عطرهای مردانه" href="/products?gender=MEN" products={men.products} />
+      <ProductRow title="عطرهای زنانه" href="/products?gender=WOMEN" products={women.products} />
+      <ProductRow title="عطرهای یونیسکس" href="/products?gender=UNISEX" products={unisex.products} />
+
+      <section className="finder-teaser reveal" aria-label="رایحه‌یاب">
+        <h2>نمی‌دانید کدام رایحه به شما می‌آید؟</h2>
+        <p>
+          با پاسخ به چند پرسش کوتاه، رایحه‌یاب مزون عطر عطرهای نزدیک به
+          سلیقه‌تان را پیشنهاد می‌دهد.
+        </p>
+        <Link href="/finder" className="btn btn-primary btn-lg">
+          شروع رایحه‌یاب
+        </Link>
       </section>
+
+      <p className="traveller-strip">
+        شیشه‌ی اورجینال هر عطر نیز به‌صورت سفارشی و مسافری از خارج تهیه می‌شود
+        و تحویل آن حدود پانزده روز کاری زمان می‌برد.
+      </p>
     </>
   );
 }

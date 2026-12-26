@@ -63,26 +63,40 @@ model OtpCode {
 }
 
 model Product {
-  id           String           @id @default(cuid())
-  slug         String           @unique
-  nameFa       String
-  nameEn       String
-  brand        String
-  gender       Gender
-  description  String?
-  notes        String?
-  season       String?
-  imageUrl     String?
-  image50Url   String?
-  image100Url  String?
-  isActive     Boolean          @default(true)
-  isBestseller Boolean          @default(false)
-  isNew        Boolean          @default(false)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  variants     ProductVariant[]
+  id             String           @id @default(cuid())
+  slug           String           @unique
+  nameFa         String
+  nameEn         String
+  brand          String
+  gender         Gender
+  description    String?
+  // Legacy combined notes string, kept for compatibility; the seed fills it
+  // from notesTop/notesHeart/notesBase.
+  notes          String?
+  notesTop       String?
+  notesHeart     String?
+  notesBase      String?
+  scentFamily    String?
+  // Extra search terms (synonyms, transliterations) matched by product search.
+  keywords       String?
+  season         String?
+  concentration  String           @default("ادو پرفیوم")
+  imageUrl       String?
+  // Secondary/hover image for product cards.
+  imageAltUrl    String?
+  image50Url     String?
+  image100Url    String?
+  isActive       Boolean          @default(true)
+  isBestseller   Boolean          @default(false)
+  isNew          Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  variants       ProductVariant[]
 
   @@index([gender, isActive])
+  @@index([scentFamily])
+  @@index([isActive, isBestseller])
+  @@index([isActive, isNew])
 }
 
 model ProductVariant {

@@ -1,19 +1,26 @@
 import type { MetadataRoute } from 'next';
 import { fetchProducts } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
-  const { products, usingFallback } = await fetchProducts();
-  const productUrls = usingFallback
-    ? []
-    : products.map((product) => ({
+  // Product URLs join only when the API answers; otherwise static routes.
+  const { products, ok } = await fetchProducts();
+  const productUrls = ok
+    ? products.map((product) => ({
         url: `${base}/products/${product.slug}`,
         changeFrequency: 'weekly' as const,
         priority: 0.8,
-      }));
+      }))
+    : [];
   return [
     { url: base, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/products`, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${base}/products?gender=MEN`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/products?gender=WOMEN`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/products?gender=UNISEX`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/finder`, changeFrequency: 'weekly', priority: 0.6 },
     ...productUrls,
   ];
 }

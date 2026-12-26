@@ -1,0 +1,236 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type FormEvent } from 'react';
+import { API_URL, formatNumber, formatPrice } from '@/lib/api';
+import { useStore } from '@/lib/store';
+import AuthForm from './AuthForm';
+
+interface OrderResponse {
+  id?: string;
+  totalToman?: number;
+  giftAtomizer?: boolean;
+  message?: string | string[];
+}
+
+export default function CheckoutClient() {
+  const { cart, cartCount, cartSubtotal, clearCart, session, ready } = useStore();
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
+  const [address, setAddress] = useState('');
+  const [discountCode, setDiscountCode] = useState('');
+  const [showAuth, setShowAuth] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<OrderResponse | null>(null);
+
+  const isTehran = city.trim() === 'تهران';
+
+  if (!ready) return <p className="empty-state">در حال بارگذاری…</p>;
+
+  if (done) {
+    return (
+      <div className="empty-state success-box">
+        <h2>سفارش شما ثبت شد</h2>
+        <p>
+          سفارش با موفقیت ثبت شد و برای تأیید موجودی و هماهنگی ارسال با شما تماس
+          می‌گیریم.
+        </p>
+        {typeof done.totalToman === 'number' && (
+          <p>
+            مبلغ سفارش: <strong>{formatPrice(done.totalToman)}</strong>
+          </p>
+        )}
+        {done.giftAtomizer && <p>اتومایزر هدیه همراه سفارش شما ارسال می‌شود.</p>}
+        <p>
+          {isTehran
+            ? 'پرداخت هنگام تحویل در محل انجام می‌شود و ارسال در تهران رایگان است.'
+            : 'پس از تأیید سفارش، مبلغ را کارت‌به‌کارت پرداخت می‌کنید.'}
+        </p>
+        <Link href="/products" className="btn btn-primary">
+          ادامه‌ی خرید
+        </Link>
+      </div>
+    );
+  }
+
+  if (cart.length === 0) {
+    return (
+      <div className="empty-state">
+        <p>سبد خرید شما خالی است و سفارشی برای ثبت وجود ندارد.</p>
+        <Link href="/products" className="btn btn-primary">
+          مشاهده‌ی محصولات
+        </Link>
+      </div>
+    );
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_URL}/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session
+            ? { Authorization: `Bearer ${session.accessToken}` }
+            : {}),
+        },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          city: city.trim(),
+          address: address.trim(),
+          ...(discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
+          items: cart.map((item) => ({
+            variantId: item.variantId,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as OrderResponse | null;
+      if (!res.ok) {
+        const message = Array.isArray(data?.message)
+          ? data.message.join('، ')
+          : data?.message;
+        setError(message ?? 'ثبت سفارش انجام نشد؛ دوباره تلاش کنید.');
+        return;
+      }
+      setDone(data ?? {});
+      clearCart();
+    } catch {
+      setError('ارتباط با سرور برقرار نشد؛ سفارش ثبت نشده است، دوباره تلاش کنید.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="cart-layout">
+      <div>
+        {!session && (
+          <div className="note-box auth-teaser">
+            <p>
+              ثبت سفارش بدون حساب هم ممکن است؛ اگر حساب دارید، وارد شوید تا
+              سفارش به حساب شما وصل شود.
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setShowAuth((value) => !value)}
+            >
+              {showAuth ? 'بستن فرم ورود' : 'ورود یا ثبت‌نام'}
+            </button>
+            {showAuth && <AuthForm onDone={() => setShowAuth(false)} />}
+          </div>
+        )}
+        {session && (
+          <p className="note-box">
+            سفارش با حساب {session.user.email ?? 'شما'} ثبت می‌شود.
+          </p>
+        )}
+        <form className="form-card" onSubmit={onSubmit}>
+          <label className="field">
+            نام و نام خانوادگی
+            <input
+              required
+              maxLength={80}
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              autoComplete="name"
+            />
+          </label>
+          <label className="field">
+            شماره‌ی موبایل
+            <input
+              required
+              dir="ltr"
+              inputMode="tel"
+              pattern="09[0-9]{9}"
+              title="شماره‌ی موبایل یازده رقمی با ۰۹ شروع می‌شود"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              autoComplete="tel"
+              placeholder="09123456789"
+            />
+          </label>
+          <label className="field">
+            شهر
+            <input
+              required
+              maxLength={60}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              autoComplete="address-level2"
+              placeholder="مثلاً تهران"
+            />
+          </label>
+          {city.trim() && (
+            <p className="note-box" role="status">
+              {isTehran
+                ? 'برای تهران پرداخت در محل است و ارسال رایگان انجام می‌شود.'
+                : 'برای شهرستان‌ها پس از تأیید سفارش و موجودی، پرداخت کارت‌به‌کارت انجام می‌شود.'}
+            </p>
+          )}
+          <label className="field">
+            نشانی کامل
+            <textarea
+              required
+              maxLength={500}
+              rows={3}
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              autoComplete="street-address"
+            />
+          </label>
+          <label className="field">
+            کد تخفیف (اختیاری)
+            <input
+              maxLength={40}
+              value={discountCode}
+              onChange={(event) => setDiscountCode(event.target.value)}
+            />
+          </label>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+            {busy ? 'در حال ثبت سفارش…' : 'ثبت سفارش'}
+          </button>
+        </form>
+      </div>
+      <aside className="summary-card">
+        <h2>خلاصه‌ی سفارش</h2>
+        {cart.map((item) => (
+          <p key={item.variantId} className="summary-row">
+            <span>
+              {item.nameFa} · {formatNumber(item.volumeMl)} میل ×{' '}
+              {formatNumber(item.quantity)}
+            </span>
+            <span>{formatPrice(item.priceToman * item.quantity)}</span>
+          </p>
+        ))}
+        {cartCount >= 2 && (
+          <p className="summary-row gift-text">
+            <span>اتومایزر هدیه</span>
+            <span>رایگان</span>
+          </p>
+        )}
+        <p className="summary-row summary-total">
+          <span>جمع سبد</span>
+          <span>{formatPrice(cartSubtotal)}</span>
+        </p>
+        <p className="summary-note">
+          {isTehran
+            ? 'ارسال در تهران رایگان و پرداخت در محل است.'
+            : 'هزینه‌ی ارسال شهرستان پس از تأیید سفارش اعلام می‌شود.'}
+        </p>
+      </aside>
+    </div>
+  );
+}

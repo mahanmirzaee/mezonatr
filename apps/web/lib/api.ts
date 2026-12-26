@@ -1,14 +1,14 @@
 /**
  * Storefront data access.
  *
- * Fetches from the NestJS API. When the API is unreachable (or the catalog
- * is still empty in this foundation round) it returns clearly-marked dev
- * fallback products so the design can be reviewed; the UI shows a banner
- * whenever fallback data is in use. Fallback items have no price, exactly
- * like real products before prices are entered.
+ * Talks to the NestJS API only. There is NO dev fallback catalog: when the
+ * API is unreachable or returns nothing, callers get an honest empty/error
+ * state (`ok: false` / empty list) and the UI says so. Fake products are
+ * never shown to customers.
  */
 
 export type Gender = 'MEN' | 'WOMEN' | 'UNISEX';
+export type SortKey = 'newest' | 'bestseller' | 'price-asc' | 'price-desc';
 
 export interface ProductVariant {
   id: string;
@@ -27,8 +27,15 @@ export interface Product {
   gender: Gender;
   description: string | null;
   notes: string | null;
+  notesTop: string | null;
+  notesHeart: string | null;
+  notesBase: string | null;
   season: string | null;
+  scentFamily: string | null;
+  keywords: string | null;
+  concentration: string | null;
   imageUrl: string | null;
+  imageAltUrl: string | null;
   image50Url: string | null;
   image100Url: string | null;
   isBestseller: boolean;
@@ -36,86 +43,172 @@ export interface Product {
   variants: ProductVariant[];
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-function fallbackVariant(id: string, volumeMl: number): ProductVariant {
-  return { id, volumeMl, priceToman: null, compareAtToman: null, stock: 0 };
-}
+export const GENDER_LABEL: Record<Gender, string> = {
+  MEN: 'مردانه',
+  WOMEN: 'زنانه',
+  UNISEX: 'یونیسکس',
+};
 
-const DEV_FALLBACK: Product[] = [
-  {
-    id: 'dev-1', slug: 'dev-sample-men', nameFa: 'عطر نمونه‌ی مردانه', nameEn: 'Dev Sample Men',
-    brand: 'مزون عطر', gender: 'MEN', description: 'داده‌ی نمایشی توسعه؛ کاتالوگ واقعی در مرحله‌ی بعد وارد می‌شود.',
-    notes: 'نت‌های گرم و چوبی', season: 'پاییز و زمستان', imageUrl: null, image50Url: null, image100Url: null,
-    isBestseller: true, isNew: false,
-    variants: [fallbackVariant('dev-1-50', 50), fallbackVariant('dev-1-100', 100)],
-  },
-  {
-    id: 'dev-2', slug: 'dev-sample-women', nameFa: 'عطر نمونه‌ی زنانه', nameEn: 'Dev Sample Women',
-    brand: 'مزون عطر', gender: 'WOMEN', description: 'داده‌ی نمایشی توسعه؛ کاتالوگ واقعی در مرحله‌ی بعد وارد می‌شود.',
-    notes: 'نت‌های گلی و لطیف', season: 'بهار و تابستان', imageUrl: null, image50Url: null, image100Url: null,
-    isBestseller: true, isNew: true,
-    variants: [fallbackVariant('dev-2-50', 50), fallbackVariant('dev-2-100', 100)],
-  },
-  {
-    id: 'dev-3', slug: 'dev-sample-unisex', nameFa: 'عطر نمونه‌ی یونیسکس', nameEn: 'Dev Sample Unisex',
-    brand: 'مزون عطر', gender: 'UNISEX', description: 'داده‌ی نمایشی توسعه؛ کاتالوگ واقعی در مرحله‌ی بعد وارد می‌شود.',
-    notes: 'نت‌های تازه و مرکباتی', season: 'چهار فصل', imageUrl: null, image50Url: null, image100Url: null,
-    isBestseller: false, isNew: true,
-    variants: [fallbackVariant('dev-3-50', 50), fallbackVariant('dev-3-100', 100)],
-  },
+export const SEASON_OPTIONS = ['بهار', 'تابستان', 'پاییز', 'زمستان', 'چهار فصل'];
+export const SCENT_FAMILY_OPTIONS = [
+  'چوبی',
+  'گلی',
+  'مرکباتی',
+  'شرقی',
+  'شیرین',
+  'تازه',
+  'ادویه‌ای',
+  'چرمی',
+  'میوه‌ای',
+  'آروماتیک',
 ];
+
+export interface ProductQuery {
+  gender?: Gender;
+  search?: string;
+  season?: string;
+  scentFamily?: string;
+  sort?: SortKey;
+  bestseller?: boolean;
+  isNew?: boolean;
+}
 
 export interface ProductListResult {
   products: Product[];
-  usingFallback: boolean;
+  /** false = API unreachable/error; true = API answered (list may be empty). */
+  ok: boolean;
 }
 
-export async function fetchProducts(params: {
-  gender?: Gender;
-  search?: string;
-} = {}): Promise<ProductListResult> {
+function normalize(text: string): string {
+  return text.replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim().toLowerCase();
+}
+
+function includesFa(haystack: string | null | undefined, needle: string): boolean {
+  if (!haystack) return false;
+  return normalize(haystack).includes(normalize(needle));
+}
+
+function minPrice(product: Product): number | null {
+  const prices = product.variants
+    .map((variant) => variant.priceToman)
+    .filter((price): price is number => price !== null);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+/**
+ * The API is asked for every filter/sort, and the same rules are re-applied
+ * locally so the page stays correct even if an older API ignores a param.
+ */
+function refine(products: Product[], params: ProductQuery): Product[] {
+  let list = [...products];
+  if (params.season) {
+    list = list.filter(
+      (p) => includesFa(p.season, params.season!) || includesFa(p.season, 'چهار فصل'),
+    );
+  }
+  if (params.scentFamily) {
+    list = list.filter(
+      (p) =>
+        includesFa(p.scentFamily, params.scentFamily!) ||
+        includesFa(p.keywords, params.scentFamily!) ||
+        includesFa(p.notes, params.scentFamily!),
+    );
+  }
+  if (params.search) {
+    const term = params.search;
+    list = list.filter(
+      (p) =>
+        includesFa(p.nameFa, term) ||
+        includesFa(p.nameEn, term) ||
+        includesFa(p.brand, term) ||
+        includesFa(p.keywords, term) ||
+        includesFa(p.notes, term),
+    );
+  }
+  switch (params.sort) {
+    case 'bestseller':
+      list.sort((a, b) => Number(b.isBestseller) - Number(a.isBestseller));
+      break;
+    case 'price-asc':
+    case 'price-desc': {
+      const dir = params.sort === 'price-asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const pa = minPrice(a);
+        const pb = minPrice(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1; // unpriced always last
+        if (pb === null) return -1;
+        return (pa - pb) * dir;
+      });
+      break;
+    }
+    default:
+      break; // newest: API order
+  }
+  return list;
+}
+
+export async function fetchProducts(
+  params: ProductQuery = {},
+): Promise<ProductListResult> {
   const query = new URLSearchParams();
   if (params.gender) query.set('gender', params.gender);
   if (params.search) query.set('search', params.search);
+  if (params.season) query.set('season', params.season);
+  if (params.scentFamily) query.set('scentFamily', params.scentFamily);
+  if (params.sort) query.set('sort', params.sort);
+  if (params.bestseller) query.set('bestseller', 'true');
+  if (params.isNew) query.set('isNew', 'true');
   try {
     const res = await fetch(`${API_URL}/products?${query.toString()}`, {
-      next: { revalidate: 60 },
+      cache: 'no-store',
     });
-    if (!res.ok) throw new Error(`API ${res.status}`);
+    if (!res.ok) return { products: [], ok: false };
     const products = (await res.json()) as Product[];
-    if (products.length === 0) {
-      return { products: filterFallback(params), usingFallback: true };
-    }
-    return { products, usingFallback: false };
+    if (!Array.isArray(products)) return { products: [], ok: false };
+    return { products: refine(products, params), ok: true };
   } catch {
-    return { products: filterFallback(params), usingFallback: true };
+    return { products: [], ok: false };
   }
 }
 
-function filterFallback(params: { gender?: Gender; search?: string }): Product[] {
-  return DEV_FALLBACK.filter((product) => {
-    if (params.gender === 'MEN' && product.gender === 'WOMEN') return false;
-    if (params.gender === 'WOMEN' && product.gender === 'MEN') return false;
-    if (params.gender === 'UNISEX' && product.gender !== 'UNISEX') return false;
-    if (params.search && !product.nameFa.includes(params.search)) return false;
-    return true;
-  });
+export interface ProductResult {
+  product: Product | null;
+  /** false = API unreachable/error (not the same as a missing product). */
+  ok: boolean;
 }
 
-export async function fetchProduct(slug: string): Promise<Product | null> {
+export async function fetchProduct(slug: string): Promise<ProductResult> {
   try {
     const res = await fetch(`${API_URL}/products/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 60 },
+      cache: 'no-store',
     });
-    if (res.ok) return (await res.json()) as Product;
+    if (res.status === 404) return { product: null, ok: true };
+    if (!res.ok) return { product: null, ok: false };
+    return { product: (await res.json()) as Product, ok: true };
   } catch {
-    // fall through to dev fallback
+    return { product: null, ok: false };
   }
-  return DEV_FALLBACK.find((product) => product.slug === slug) ?? null;
 }
 
-export function formatPrice(priceToman: number | null): string {
-  if (priceToman === null) return 'قیمت به‌زودی';
+export function formatPrice(priceToman: number | null | undefined): string {
+  if (priceToman === null || priceToman === undefined) return 'قیمت به‌زودی';
   return `${priceToman.toLocaleString('fa-IR')} تومان`;
+}
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString('fa-IR');
+}
+
+/** Image for a chosen volume; falls back to the main photo. */
+export function imageForVolume(
+  product: Product,
+  volumeMl: number | null,
+): string | null {
+  if (volumeMl === 50) return product.image50Url ?? product.imageUrl;
+  if (volumeMl === 100) return product.image100Url ?? product.imageUrl;
+  return product.imageUrl;
 }

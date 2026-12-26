@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import Header from '@/components/Header';
+import { StoreProvider } from '@/lib/store';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
     template: '%s | مزون عطر',
   },
   description:
-    'فروشگاه مزون عطر؛ عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل، با ارسال در تهران و شهرستان‌ها.',
+    'فروشگاه مزون عطر؛ عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل، با ارسال در تهران و شهرستان‌ها و اتومایزر هدیه برای خرید دو عطر.',
   openGraph: {
     title: 'مزون عطر',
     description: 'عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل.',
@@ -23,12 +25,38 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
       <body>
-        <Header />
-        <main>{children}</main>
-        <footer className="site-footer">
-          <p>مزون عطر — تهران: پرداخت در محل · شهرستان: کارت‌به‌کارت پس از تأیید سفارش</p>
-          <p>با خرید دو عطر، یک اتومایزر هدیه بگیرید.</p>
-        </footer>
+        <StoreProvider>
+          <Header />
+          <main>{children}</main>
+          <footer className="site-footer">
+            <div className="footer-grid">
+              <div>
+                <p className="logo">مزون عطر</p>
+                <p>
+                  عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل،
+                  با خرید دو عطر یک اتومایزر هدیه بگیرید.
+                </p>
+              </div>
+              <nav aria-label="پیوندهای فروشگاه">
+                <Link href="/products?gender=MEN">عطر مردانه</Link>
+                <Link href="/products?gender=WOMEN">عطر زنانه</Link>
+                <Link href="/products?gender=UNISEX">عطر یونیسکس</Link>
+                <Link href="/finder">رایحه‌یاب</Link>
+              </nav>
+              <div>
+                <p>در تهران پرداخت در محل و ارسال رایگان است.</p>
+                <p>
+                  برای شهرستان‌ها پرداخت کارت‌به‌کارت پس از تأیید سفارش و موجودی
+                  انجام می‌شود.
+                </p>
+                <p>
+                  شیشه‌ی اورجینال هر عطر نیز به‌صورت سفارشی و مسافری از خارج
+                  تهیه می‌شود و تحویل آن حدود پانزده روز کاری زمان می‌برد.
+                </p>
+              </div>
+            </div>
+          </footer>
+        </StoreProvider>
       </body>
     </html>
   );

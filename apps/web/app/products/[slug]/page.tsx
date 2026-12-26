@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
-import { fetchProduct } from '@/lib/api';
+import ProductDetail from '@/components/ProductDetail';
+import { fetchProduct, fetchProducts, GENDER_LABEL } from '@/lib/api';
 
 export async function generateMetadata({
   params,
@@ -9,13 +11,21 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await fetchProduct(slug);
+  const { product } = await fetchProduct(slug);
   if (!product) return { title: 'محصول پیدا نشد' };
+  const description =
+    product.description?.split(/\n+/)[0] ??
+    `${product.nameFa} از ${product.brand}، عطر ${GENDER_LABEL[product.gender]} در مزون عطر با حجم‌های ۵۰ و ۱۰۰ میل.`;
   return {
     title: product.nameFa,
-    description:
-      product.description ??
-      `${product.nameFa} از ${product.brand} در مزون عطر، حجم‌های ۵۰ و ۱۰۰ میل.`,
+    description,
+    openGraph: {
+      title: `${product.nameFa} | مزون عطر`,
+      description,
+      locale: 'fa_IR',
+      type: 'website',
+      images: product.imageUrl ? [{ url: product.imageUrl }] : undefined,
+    },
   };
 }
 
@@ -25,29 +35,85 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await fetchProduct(slug);
-  if (!product) notFound();
+  const { product, ok } = await fetchProduct(slug);
+  if (!product) {
+    if (!ok) {
+      return (
+        <div className="empty-state" role="alert">
+          <p>ارتباط با سرور محصولات برقرار نشد؛ کمی بعد دوباره تلاش کنید.</p>
+          <Link href="/products" className="btn btn-primary">
+            بازگشت به محصولات
+          </Link>
+        </div>
+      );
+    }
+    notFound();
+  }
+
+  const { products: sameGender } = await fetchProducts({ gender: product.gender });
+  const related = sameGender
+    .filter((candidate) => candidate.slug !== product.slug)
+    .sort((a, b) => {
+      const aSameFamily =
+        product.scentFamily && a.scentFamily === product.scentFamily ? 0 : 1;
+      const bSameFamily =
+        product.scentFamily && b.scentFamily === product.scentFamily ? 0 : 1;
+      return aSameFamily - bSameFamily;
+    })
+    .slice(0, 4);
+
+  const pricedVariant = product.variants.find(
+    (variant) => variant.priceToman !== null,
+  );
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.nameFa,
+    alternateName: product.nameEn,
+    brand: { '@type': 'Brand', name: product.brand },
+    category: `عطر ${GENDER_LABEL[product.gender]}`,
+    description: product.description ?? undefined,
+    image: product.imageUrl ?? undefined,
+  };
+  // No price is ever invented: offers appear only once a real price exists.
+  if (pricedVariant?.priceToman != null) {
+    jsonLd.offers = {
+      '@type': 'Offer',
+      priceCurrency: 'IRR',
+      price: pricedVariant.priceToman * 10,
+      availability:
+        pricedVariant.stock > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+    };
+  }
 
   return (
-    <article className="product-detail">
-      <div>
-        <h1>{product.nameFa}</h1>
-        <p>{product.brand}</p>
-        {product.description && <p>{product.description}</p>}
-        {product.notes && (
-          <p>
-            <strong>نت‌ها:</strong> {product.notes}
-          </p>
-        )}
-        {product.season && (
-          <p>
-            <strong>فصل مناسب:</strong> {product.season}
-          </p>
-        )}
-        <p>با خرید دو عطر، یک اتومایزر هدیه بگیرید.</p>
-        <p>تهران: پرداخت در محل · شهرستان: کارت‌به‌کارت پس از تأیید سفارش و موجودی.</p>
-      </div>
-      <ProductCard product={product} />
-    </article>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <nav className="breadcrumb" aria-label="مسیر صفحه">
+        <Link href="/">خانه</Link>
+        <span aria-hidden="true">/</span>
+        <Link href={`/products?gender=${product.gender}`}>
+          عطر {GENDER_LABEL[product.gender]}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{product.nameFa}</span>
+      </nav>
+      <ProductDetail product={product} />
+      {related.length > 0 && (
+        <section className="home-section reveal" aria-label="محصولات مرتبط">
+          <h2 className="section-title">شاید این‌ها را هم بپسندید</h2>
+          <div className="row-scroll">
+            {related.map((candidate) => (
+              <ProductCard key={candidate.id} product={candidate} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }
