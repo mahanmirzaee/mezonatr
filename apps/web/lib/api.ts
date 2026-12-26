@@ -40,6 +40,8 @@ export interface Product {
   image100Url: string | null;
   isBestseller: boolean;
   isNew: boolean;
+  /** ISO timestamp from the API; used for the home page's newest row. */
+  createdAt?: string;
   variants: ProductVariant[];
 }
 

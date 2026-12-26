@@ -1,6 +1,11 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { AuthedRequest, JwtPayload } from '../auth/jwt-auth.guard';
+import { Throttle } from '@nestjs/throttler';
+import {
+  sessionToken,
+  type AuthedRequest,
+  type JwtPayload,
+} from '../auth/jwt-auth.guard';
 import { CreateOrderDto } from './orders.dto';
 import { OrdersService } from './orders.service';
 
@@ -11,16 +16,19 @@ export class OrdersController {
     private readonly jwt: JwtService,
   ) {}
 
-  /** Guest checkout works; a valid Bearer token attaches the order to the user. */
+  /**
+   * Guest checkout works; a valid session (httpOnly cookie or Bearer
+   * token) attaches the order to the user. Rate-limited (review fix) so
+   * scripted fake orders cannot drain stock or flood the order book.
+   */
+  @Throttle({ default: { limit: 20, ttl: 3_600_000 } })
   @Post()
   async create(@Body() dto: CreateOrderDto, @Req() req: AuthedRequest) {
     let userId: string | undefined;
-    const header = req.headers.authorization;
-    if (header?.startsWith('Bearer ')) {
+    const token = sessionToken(req);
+    if (token) {
       try {
-        const payload = await this.jwt.verifyAsync<JwtPayload>(
-          header.slice('Bearer '.length),
-        );
+        const payload = await this.jwt.verifyAsync<JwtPayload>(token);
         userId = payload.sub;
       } catch {
         userId = undefined;

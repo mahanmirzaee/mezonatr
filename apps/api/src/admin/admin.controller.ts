@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { IsInt, IsOptional, Min } from 'class-validator';
 import { AdminGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
@@ -25,11 +25,19 @@ export class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('orders')
-  orders() {
+  orders(@Query('skip') skipRaw?: string, @Query('take') takeRaw?: string) {
+    // Bounded pagination (review fix): defaults keep the old behaviour,
+    // and `take` is clamped so one request cannot pull the whole book.
+    const skip = Math.max(0, Number.parseInt(skipRaw ?? '0', 10) || 0);
+    const take = Math.min(
+      200,
+      Math.max(1, Number.parseInt(takeRaw ?? '100', 10) || 100),
+    );
     return this.prisma.order.findMany({
       orderBy: { createdAt: 'desc' },
       include: { items: true },
-      take: 100,
+      skip,
+      take,
     });
   }
 

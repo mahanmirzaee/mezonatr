@@ -14,16 +14,36 @@ export class OrdersService {
   /**
    * Guest and signed-in checkout share this path; userId is set when a valid
    * token was presented. Prices and stock are always read server-side.
+   *
+   * Stock safety (review fix): duplicate cart lines for the same variant are
+   * merged before any check, and the decrement itself is conditional —
+   * inside the transaction each variant is decremented only while its stock
+   * still covers the quantity (`stock >= quantity`). Two simultaneous
+   * checkouts therefore cannot oversell or drive stock negative; the loser
+   * gets a clear out-of-stock error and the whole order rolls back.
    */
   async create(dto: CreateOrderDto, userId?: string) {
-    const variantIds = dto.items.map((item) => item.variantId);
+    // Merge duplicate lines for the same variant so stock is checked and
+    // decremented against the TOTAL quantity, not line by line.
+    const quantityByVariant = new Map<string, number>();
+    for (const item of dto.items) {
+      quantityByVariant.set(
+        item.variantId,
+        (quantityByVariant.get(item.variantId) ?? 0) + item.quantity,
+      );
+    }
+    const mergedItems = [...quantityByVariant.entries()].map(
+      ([variantId, quantity]) => ({ variantId, quantity }),
+    );
+
+    const variantIds = mergedItems.map((item) => item.variantId);
     const variants = await this.prisma.productVariant.findMany({
       where: { id: { in: variantIds } },
       include: { product: true },
     });
     const byId = new Map(variants.map((variant) => [variant.id, variant]));
 
-    const lines = dto.items.map((item) => {
+    const lines = mergedItems.map((item) => {
       const variant = byId.get(item.variantId);
       if (!variant || !variant.product.isActive) {
         throw new BadRequestException('یکی از محصولات سبد پیدا نشد');
@@ -56,10 +76,18 @@ export class OrdersService {
 
     return this.prisma.$transaction(async (tx) => {
       for (const line of lines) {
-        await tx.productVariant.update({
-          where: { id: line.variant.id },
+        // Conditional decrement: succeeds only if stock still covers the
+        // quantity at THIS moment, inside the transaction. count === 0
+        // means a simultaneous checkout took the stock first.
+        const decremented = await tx.productVariant.updateMany({
+          where: { id: line.variant.id, stock: { gte: line.quantity } },
           data: { stock: { decrement: line.quantity } },
         });
+        if (decremented.count !== 1) {
+          throw new BadRequestException(
+            `موجودی «${line.variant.product.nameFa}» کافی نیست`,
+          );
+        }
       }
       return tx.order.create({
         data: {

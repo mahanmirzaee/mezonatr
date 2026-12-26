@@ -93,7 +93,11 @@ export default function ProductCard({ product }: { product: Product }) {
         <p className="card-stock">
           {selected
             ? inStock
-              ? `موجود · ${formatNumber(selected.stock)} عدد`
+              ? // Exact stock counts are internal (review fix): only a
+                // low-stock hint is shown, and only when it is nearly gone.
+                selected.stock <= 10
+                ? `تنها ${formatNumber(selected.stock)} عدد مانده`
+                : 'موجود'
               : 'ناموجود'
             : 'حجم را انتخاب کنید'}
         </p>

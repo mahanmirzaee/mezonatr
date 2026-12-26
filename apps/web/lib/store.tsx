@@ -2,8 +2,11 @@
 
 /**
  * Client store: cart, wishlist, compare list and auth session.
- * Everything persists in localStorage; nothing is sent anywhere except the
- * order/auth calls the customer explicitly submits.
+ * Cart/wishlist/compare persist in localStorage. The auth session does
+ * NOT (review fix): it lives in an httpOnly cookie set by the API, so no
+ * script on the page can read or steal the token. On load the session is
+ * restored from the API's session endpoint; only the user profile is
+ * kept in memory here.
  */
 
 import {
@@ -38,7 +41,6 @@ export interface AuthUser {
 }
 
 interface Session {
-  accessToken: string;
   user: AuthUser;
 }
 
@@ -69,7 +71,6 @@ const KEYS = {
   cart: 'mezonatr-cart',
   wishlist: 'mezonatr-wishlist',
   compare: 'mezonatr-compare',
-  session: 'mezonatr-session',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -96,21 +97,34 @@ async function authCall(
   try {
     const res = await fetch(`${API_URL}/auth/${path}`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const data = (await res.json().catch(() => null)) as
-      | (Session & { message?: string | string[] })
+      | { user?: AuthUser; message?: string | string[] }
       | null;
-    if (!res.ok || !data?.accessToken) {
+    if (!res.ok || !data?.user) {
       const message = Array.isArray(data?.message)
         ? data.message.join('، ')
         : data?.message;
       return { error: message ?? 'ورود انجام نشد؛ دوباره تلاش کنید.' };
     }
-    return { session: { accessToken: data.accessToken, user: data.user } };
+    return { session: { user: data.user } };
   } catch {
     return { error: 'ارتباط با سرور برقرار نشد؛ اینترنت را بررسی و دوباره تلاش کنید.' };
+  }
+}
+
+/** Restore the session from the httpOnly cookie, if one is still valid. */
+async function restoreSession(): Promise<Session | null> {
+  try {
+    const res = await fetch(`${API_URL}/auth/me`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const user = (await res.json().catch(() => null)) as AuthUser | null;
+    return user?.id ? { user } : null;
+  } catch {
+    return null;
   }
 }
 
@@ -125,14 +139,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCart(read<CartItem[]>(KEYS.cart, []));
     setWishlist(read<Product[]>(KEYS.wishlist, []));
     setCompare(read<Product[]>(KEYS.compare, []));
-    setSession(read<Session | null>(KEYS.session, null));
-    setReady(true);
+    let cancelled = false;
+    void restoreSession().then((restored) => {
+      if (!cancelled) {
+        setSession(restored);
+        setReady(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => { if (ready) write(KEYS.cart, cart); }, [cart, ready]);
   useEffect(() => { if (ready) write(KEYS.wishlist, wishlist); }, [wishlist, ready]);
   useEffect(() => { if (ready) write(KEYS.compare, compare); }, [compare, ready]);
-  useEffect(() => { if (ready) write(KEYS.session, session); }, [session, ready]);
 
   const addToCart = useCallback(
     (product: Product, variantId: string, quantity = 1): boolean => {
@@ -223,7 +244,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const logout = useCallback(() => setSession(null), []);
+  const logout = useCallback(() => {
+    setSession(null);
+    // Clear the httpOnly cookie server-side; fire-and-forget.
+    void fetch(`${API_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => undefined);
+  }, []);
 
   const value = useMemo<Store>(
     () => ({
