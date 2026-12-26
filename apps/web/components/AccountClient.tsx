@@ -36,6 +36,11 @@ export default function AccountClient() {
           همان تماس پیگیری می‌کنید.
         </p>
         <div className="detail-toggles">
+          {session.user.role === 'ADMIN' && (
+            <Link href="/admin" className="btn btn-primary">
+              پنل مدیریت
+            </Link>
+          )}
           <Link href="/cart" className="btn btn-ghost">
             سبد خرید
           </Link>
