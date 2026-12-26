@@ -784,6 +784,48 @@ main {
 .footer-grid nav a:hover { color: var(--gold-dark); }
 .footer-grid p { margin: 0.4rem 0; }
 
+/* ---------- admin panel ---------- */
+.page-title { margin: 1.5rem 0 1rem; }
+.admin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+.admin-table th, .admin-table td {
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: top;
+  font-size: 0.95rem;
+}
+.admin-table thead th {
+  background: var(--gold-soft);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table input {
+  width: 8.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+.admin-table select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }

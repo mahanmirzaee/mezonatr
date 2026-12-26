@@ -1,0 +1,355 @@
+'use client';
+
+/**
+ * Admin panel: order list with status changes, and per-variant price /
+ * stock editing. Everything goes through the guarded /admin API with the
+ * httpOnly session cookie; this page renders nothing useful for
+ * non-admins and the API enforces the role against the database anyway.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { API_URL, formatNumber, formatPrice, type Product } from '@/lib/api';
+import { useStore } from '@/lib/store';
+import AuthForm from './AuthForm';
+
+type OrderStatus =
+  | 'PENDING'
+  | 'AWAITING_CARD_PAYMENT'
+  | 'PAID'
+  | 'CONFIRMED'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: 'در انتظار',
+  AWAITING_CARD_PAYMENT: 'در انتظار کارت‌به‌کارت',
+  PAID: 'پرداخت‌شده',
+  CONFIRMED: 'تأییدشده',
+  SHIPPED: 'ارسال‌شده',
+  DELIVERED: 'تحویل‌شده',
+  CANCELLED: 'لغوشده',
+};
+
+interface AdminOrderItem {
+  id: string;
+  quantity: number;
+  unitPriceToman: number;
+  variant: {
+    volumeMl: number;
+    product: { nameFa: string; slug: string };
+  };
+}
+
+interface AdminOrder {
+  id: string;
+  createdAt: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  paymentMethod: string;
+  status: OrderStatus;
+  totalToman: number;
+  giftAtomizer: boolean;
+  items: AdminOrderItem[];
+}
+
+async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(data?.message ?? 'درخواست انجام نشد');
+  }
+  return (await res.json()) as T;
+}
+
+function OrdersTab() {
+  const [orders, setOrders] = useState<AdminOrder[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setOrders(await adminFetch<AdminOrder[]>('/admin/orders'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'خطا در بارگذاری سفارش‌ها');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function changeStatus(order: AdminOrder, status: OrderStatus) {
+    setNotice(null);
+    try {
+      await adminFetch(`/admin/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setOrders((prev) =>
+        prev?.map((o) => (o.id === order.id ? { ...o, status } : o)) ?? prev,
+      );
+      setNotice('وضعیت سفارش به‌روز شد.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تغییر وضعیت انجام نشد');
+    }
+  }
+
+  if (error) return <p className="form-error" role="alert">{error}</p>;
+  if (!orders) return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
+  if (orders.length === 0) return <p className="empty-state">هنوز سفارشی ثبت نشده است.</p>;
+
+  return (
+    <div>
+      {notice && <p className="note-box" role="status">{notice}</p>}
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>تاریخ</th>
+              <th>مشتری</th>
+              <th>اقلام</th>
+              <th>مبلغ</th>
+              <th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((order) => (
+              <tr key={order.id}>
+                <td>
+                  {new Date(order.createdAt).toLocaleDateString('fa-IR')}
+                  <br />
+                  <small>{order.city}</small>
+                </td>
+                <td>
+                  {order.customerName}
+                  <br />
+                  <span dir="ltr">{order.phone}</span>
+                </td>
+                <td>
+                  {order.items.map((item) => (
+                    <div key={item.id}>
+                      {item.variant.product.nameFa} · {formatNumber(item.variant.volumeMl)} میل × {formatNumber(item.quantity)}
+                    </div>
+                  ))}
+                  {order.giftAtomizer && <small>اتومایزر هدیه دارد</small>}
+                </td>
+                <td>{formatPrice(order.totalToman)}</td>
+                <td>
+                  <select
+                    value={order.status}
+                    onChange={(event) =>
+                      void changeStatus(order, event.target.value as OrderStatus)
+                    }
+                    aria-label="وضعیت سفارش"
+                  >
+                    {(Object.keys(STATUS_LABEL) as OrderStatus[]).map((status) => (
+                      <option key={status} value={status}>
+                        {STATUS_LABEL[status]}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function VariantRow({ product, variantId, volumeMl, priceToman, stock, onSaved }: {
+  product: Product;
+  variantId: string;
+  volumeMl: number;
+  priceToman: number | null;
+  stock: number;
+  onSaved: () => void;
+}) {
+  const [price, setPrice] = useState(priceToman?.toString() ?? '');
+  const [stockValue, setStockValue] = useState(stock.toString());
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setSaved(false);
+    setError(null);
+    try {
+      await adminFetch(`/admin/variants/${variantId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          priceToman: price.trim() === '' ? undefined : Number(price),
+          stock: Number(stockValue),
+        }),
+      });
+      setSaved(true);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیره انجام نشد');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <tr>
+      <td>
+        {product.nameFa}
+        <br />
+        <small>{product.brand}</small>
+      </td>
+      <td>{formatNumber(volumeMl)} میل</td>
+      <td>
+        <input
+          dir="ltr"
+          inputMode="numeric"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          placeholder="قیمت به‌زودی"
+          aria-label="قیمت به تومان"
+        />
+      </td>
+      <td>
+        <input
+          dir="ltr"
+          inputMode="numeric"
+          value={stockValue}
+          onChange={(event) => setStockValue(event.target.value)}
+          aria-label="موجودی"
+        />
+      </td>
+      <td>
+        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy}>
+          {busy ? 'در حال ذخیره…' : 'ذخیره'}
+        </button>
+        {saved && <small className="gift-text"> ذخیره شد ✓</small>}
+        {error && <small className="form-error"> {error}</small>}
+      </td>
+    </tr>
+  );
+}
+
+function ProductsTab() {
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/products`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('خطا در بارگذاری محصولات');
+      setProducts((await res.json()) as Product[]);
+    } catch {
+      setError('ارتباط با سرور محصولات برقرار نشد.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) return <p className="form-error" role="alert">{error}</p>;
+  if (!products) return <p className="empty-state">در حال بارگذاری محصولات…</p>;
+
+  const visible = products.filter(
+    (p) => !search.trim() || p.nameFa.includes(search.trim()) || p.nameEn.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  return (
+    <div>
+      <label className="field">
+        جست‌وجوی محصول
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="نام عطر…" />
+      </label>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>محصول</th>
+              <th>حجم</th>
+              <th>قیمت (تومان)</th>
+              <th>موجودی</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.flatMap((product) =>
+              [...product.variants]
+                .sort((a, b) => a.volumeMl - b.volumeMl)
+                .map((variant) => (
+                  <VariantRow
+                    key={variant.id}
+                    product={product}
+                    variantId={variant.id}
+                    volumeMl={variant.volumeMl}
+                    priceToman={variant.priceToman}
+                    stock={variant.stock}
+                    onSaved={() => void load()}
+                  />
+                )),
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminClient() {
+  const { session, ready } = useStore();
+  const [tab, setTab] = useState<'orders' | 'products'>('orders');
+
+  if (!ready) return <p className="empty-state">در حال بارگذاری…</p>;
+
+  if (!session) {
+    return (
+      <div className="narrow">
+        <p className="page-intro">برای ورود به پنل مدیریت، اول با حساب مدیر وارد شوید.</p>
+        <AuthForm />
+      </div>
+    );
+  }
+
+  if (session.user.role !== 'ADMIN') {
+    return (
+      <p className="empty-state" role="alert">
+        حساب شما دسترسی مدیریت ندارد.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <div className="tabs" role="tablist" aria-label="بخش‌های مدیریت">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'orders'}
+          className={tab === 'orders' ? 'tab active' : 'tab'}
+          onClick={() => setTab('orders')}
+        >
+          سفارش‌ها
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'products'}
+          className={tab === 'products' ? 'tab active' : 'tab'}
+          onClick={() => setTab('products')}
+        >
+          قیمت و موجودی
+        </button>
+      </div>
+      {tab === 'orders' ? <OrdersTab /> : <ProductsTab />}
+    </div>
+  );
+}

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  MAIL_PROVIDER,
+  type MailProvider,
+} from '../notifications/mail-provider';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './orders.dto';
 import {
@@ -9,7 +13,13 @@ import {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Optional so unit tests can construct the service with Prisma only.
+    @Optional()
+    @Inject(MAIL_PROVIDER)
+    private readonly mail?: MailProvider,
+  ) {}
 
   /**
    * Guest and signed-in checkout share this path; userId is set when a valid
@@ -74,7 +84,7 @@ export class OrdersService {
     const totals = calculateTotals(lines, discountPercent);
     const paymentMethod = paymentMethodForCity(dto.city);
 
-    return this.prisma.$transaction(async (tx) => {
+    const order = await this.prisma.$transaction(async (tx) => {
       for (const line of lines) {
         // Conditional decrement: succeeds only if stock still covers the
         // quantity at THIS moment, inside the transaction. count === 0
@@ -114,5 +124,32 @@ export class OrdersService {
         include: { items: true },
       });
     });
+
+    // Notify the shop owner about the new order. Fire-and-forget: mail
+    // problems must never fail or delay a customer's checkout.
+    if (this.mail) {
+      this.mail
+        .sendOrderNotification({
+          orderId: order.id,
+          customerName: dto.customerName,
+          phone: dto.phone,
+          city: dto.city,
+          address: dto.address,
+          paymentMethod,
+          totalToman: totals.totalToman,
+          giftAtomizer: totals.giftAtomizer,
+          lines: lines.map((line) => ({
+            nameFa: line.variant.product.nameFa,
+            volumeMl: line.variant.volumeMl,
+            quantity: line.quantity,
+            unitPriceToman: line.unitPriceToman,
+          })),
+        })
+        .catch((error: unknown) => {
+          console.error('[mail] Order notification failed:', error);
+        });
+    }
+
+    return order;
   }
 }
