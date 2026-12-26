@@ -1,14 +1,29 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
 import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { AdminGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 
 export class UpdateVariantDto {
+  /**
+   * Price in تومان. Omit to leave unchanged; send null to clear it back to
+   * «قیمت به‌زودی» (unorderable). Zero is rejected: a free order must never
+   * be created by an empty/typo price field.
+   */
   @IsOptional()
   @IsInt()
-  @Min(0)
-  priceToman?: number;
+  @Min(1, { message: 'قیمت باید بیشتر از صفر باشد؛ برای «قیمت به‌زودی» قیمت را خالی کنید' })
+  priceToman?: number | null;
 
   @IsOptional()
   @IsInt()
@@ -19,6 +34,37 @@ export class UpdateVariantDto {
 export class UpdateOrderStatusDto {
   @IsEnum(OrderStatus)
   status!: OrderStatus;
+}
+
+/**
+ * Allowed order-status transitions. Anything not listed is rejected, so a
+ * delivered order cannot jump back to «در انتظار» and a cancelled order is
+ * final. Cancelling is allowed only before shipment; it restores stock.
+ */
+export const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: [OrderStatus.CONFIRMED, OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  AWAITING_CARD_PAYMENT: [
+    OrderStatus.PAID,
+    OrderStatus.CONFIRMED,
+    OrderStatus.CANCELLED,
+  ],
+  PAID: [OrderStatus.CONFIRMED, OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  CONFIRMED: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  SHIPPED: [OrderStatus.DELIVERED],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+/** Statuses from which cancelling restores the decremented stock. */
+export const CANCELLABLE_STATUSES: OrderStatus[] = [
+  OrderStatus.PENDING,
+  OrderStatus.AWAITING_CARD_PAYMENT,
+  OrderStatus.PAID,
+  OrderStatus.CONFIRMED,
+];
+
+export function isTransitionAllowed(from: OrderStatus, to: OrderStatus): boolean {
+  return from === to || ALLOWED_ORDER_TRANSITIONS[from].includes(to);
 }
 
 /**
@@ -33,9 +79,6 @@ export class AdminController {
 
   @Get('orders')
   orders(@Query('skip') skipRaw?: string, @Query('take') takeRaw?: string) {
-    // Bounded pagination (review fix): defaults keep the old behaviour,
-    // and `take` is clamped so one request cannot pull the whole book.
-    // Items carry variant + product names so the panel can show them.
     const skip = Math.max(0, Number.parseInt(skipRaw ?? '0', 10) || 0);
     const take = Math.min(
       200,
@@ -58,18 +101,77 @@ export class AdminController {
   }
 
   @Patch('orders/:id/status')
-  updateOrderStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto) {
-    return this.prisma.order.update({
+  async updateOrderStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderStatusDto,
+  ) {
+    const order = await this.prisma.order.findUnique({
       where: { id },
-      data: { status: dto.status },
+      include: { items: true },
+    });
+    if (!order) {
+      throw new NotFoundException('سفارش پیدا نشد');
+    }
+    // Idempotent: setting the same status again is a no-op, so a double
+    // cancel can never restore stock twice.
+    if (order.status === dto.status) {
+      return order;
+    }
+    if (!isTransitionAllowed(order.status, dto.status)) {
+      throw new BadRequestException(
+        `تغییر وضعیت سفارش از «${order.status}» به «${dto.status}» مجاز نیست`,
+      );
+    }
+
+    const fromStatus = order.status;
+    return this.prisma.$transaction(async (tx) => {
+      // Conditional update: only the request that actually moves the order
+      // out of its current status proceeds; a concurrent duplicate sees
+      // count 0 and does not touch stock again.
+      const moved = await tx.order.updateMany({
+        where: { id, status: fromStatus },
+        data: { status: dto.status },
+      });
+      if (moved.count !== 1) {
+        throw new BadRequestException(
+          'وضعیت سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه کنید',
+        );
+      }
+      if (
+        dto.status === OrderStatus.CANCELLED &&
+        CANCELLABLE_STATUSES.includes(fromStatus)
+      ) {
+        for (const item of order.items) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+      }
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: { items: true },
+      });
     });
   }
 
   @Patch('variants/:id')
-  updateVariant(@Param('id') id: string, @Body() dto: UpdateVariantDto) {
-    return this.prisma.productVariant.update({
-      where: { id },
-      data: { priceToman: dto.priceToman, stock: dto.stock },
-    });
+  async updateVariant(@Param('id') id: string, @Body() dto: UpdateVariantDto) {
+    const data: { priceToman?: number | null; stock?: number } = {};
+    // undefined = leave unchanged; null = clear price («قیمت به‌زودی»).
+    if (dto.priceToman !== undefined) {
+      data.priceToman = dto.priceToman;
+    }
+    if (dto.stock !== undefined) {
+      data.stock = dto.stock;
+    }
+    try {
+      return await this.prisma.productVariant.update({
+        where: { id },
+        data,
+      });
+    } catch {
+      throw new NotFoundException('حجم محصول پیدا نشد');
+    }
   }
 }

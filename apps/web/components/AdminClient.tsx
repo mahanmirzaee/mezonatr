@@ -31,6 +31,17 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   CANCELLED: 'لغوشده',
 };
 
+/** Mirror of the API's allowed transitions; the server enforces them too. */
+const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ['CONFIRMED', 'SHIPPED', 'CANCELLED'],
+  AWAITING_CARD_PAYMENT: ['PAID', 'CONFIRMED', 'CANCELLED'],
+  PAID: ['CONFIRMED', 'SHIPPED', 'CANCELLED'],
+  CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
 interface AdminOrderItem {
   id: string;
   quantity: number;
@@ -131,6 +142,8 @@ function OrdersTab() {
                   {order.customerName}
                   <br />
                   <span dir="ltr">{order.phone}</span>
+                  <br />
+                  <small>{order.address}</small>
                 </td>
                 <td>
                   {order.items.map((item) => (
@@ -149,7 +162,7 @@ function OrdersTab() {
                     }
                     aria-label="وضعیت سفارش"
                   >
-                    {(Object.keys(STATUS_LABEL) as OrderStatus[]).map((status) => (
+                    {[order.status, ...ALLOWED_TRANSITIONS[order.status]].map((status) => (
                       <option key={status} value={status}>
                         {STATUS_LABEL[status]}
                       </option>
@@ -180,15 +193,41 @@ function VariantRow({ product, variantId, volumeMl, priceToman, stock, onSaved }
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    setError(null);
+    // Accept Persian/Arabic digits and thousand separators (۳٬۱۹۹٬۰۰۰).
+    const normalize = (value: string) =>
+      value
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .replace(/[,٬\s]/g, '');
+    const stockText = normalize(stockValue);
+    if (stockText === '') {
+      setError('موجودی را وارد کنید؛ خالی‌گذاشتن آن موجودی را صفر نمی‌کند.');
+      return;
+    }
+    const stockNumber = Number(stockText);
+    if (!Number.isInteger(stockNumber) || stockNumber < 0) {
+      setError('موجودی باید یک عدد صحیحِ صفر یا بیشتر باشد.');
+      return;
+    }
+    const priceText = normalize(price);
+    let priceNumber: number | null = null;
+    if (priceText !== '') {
+      priceNumber = Number(priceText);
+      if (!Number.isInteger(priceNumber) || priceNumber <= 0) {
+        setError('قیمت باید عددی بیشتر از صفر باشد؛ برای «قیمت به‌زودی» آن را خالی کنید.');
+        return;
+      }
+    }
     setBusy(true);
     setSaved(false);
-    setError(null);
     try {
       await adminFetch(`/admin/variants/${variantId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          priceToman: price.trim() === '' ? undefined : Number(price),
-          stock: Number(stockValue),
+          // Empty price truly clears it to «قیمت به‌زودی» (null).
+          priceToman: priceNumber,
+          stock: stockNumber,
         }),
       });
       setSaved(true);

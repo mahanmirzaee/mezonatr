@@ -1,5 +1,11 @@
 # PostgreSQL for local development (his laptop) and later the Iran server.
 # Host port 5433 (not 5432) to avoid clashing with other local projects.
+# The port is bound to 127.0.0.1 only: the database must never be reachable
+# from the network, on the laptop or on the server.
+# POSTGRES_PASSWORD has NO default: set it in a root .env next to this file
+# (copy .env.example to .env locally; on the server use a real secret and
+# the same value inside DATABASE_URL in apps/api/.env). Compose refuses to
+# start without it instead of silently using a password from the repo.
 services:
   db:
     image: postgres:16-alpine
@@ -7,12 +13,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: mezonatr
-      # Dev default only (review fix): on a real server set POSTGRES_PASSWORD
-      # in the environment / .env next to this file, never commit a real one.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mezonatr_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a root .env file (copy .env.example to .env)}
       POSTGRES_DB: mezonatr
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - mezonatr_pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -17,8 +17,8 @@ interface AuthResult {
 
 /**
  * Auth endpoints (review fixes):
- * - The session token is ALSO set as an httpOnly cookie, so page scripts
- *   can never read it; the JSON body keeps the token for API clients.
+ * - The session token is set ONLY as an httpOnly cookie and is never
+ *   returned in the JSON body, so page scripts can never read it.
  * - Credential endpoints are rate-limited per client (see @Throttle).
  */
 @Controller('auth')
@@ -38,10 +38,11 @@ export class AuthController {
   private async withCookie(
     res: Response,
     result: Promise<AuthResult>,
-  ): Promise<AuthResult> {
+  ): Promise<{ user: AuthUser }> {
     const auth = await result;
     this.setSessionCookie(res, auth.accessToken);
-    return auth;
+    // Cookie only: the token itself never leaves in the response body.
+    return { user: auth.user };
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

@@ -71,31 +71,77 @@ export class DisabledMailProvider implements MailProvider {
   }
 }
 
+const MAIL_MAX_ATTEMPTS = 3;
+/** Delay before attempt 2 and 3 (increasing backoff). */
+const MAIL_RETRY_DELAYS_MS = [1_000, 3_000];
+
 export class SmtpMailProvider implements MailProvider {
   readonly name = 'smtp';
   readonly enabled = true;
-  private readonly transporter: nodemailer.Transporter;
+  private readonly transporter: Pick<nodemailer.Transporter, 'sendMail'>;
   private readonly from: string;
   private readonly notifyEmail: string;
+  private readonly sleep: (ms: number) => Promise<void>;
 
-  constructor(env: NodeJS.ProcessEnv) {
-    this.transporter = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: Number(env.SMTP_PORT ?? 587),
-      secure: Number(env.SMTP_PORT ?? 587) === 465,
-      auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-    });
+  constructor(
+    env: NodeJS.ProcessEnv,
+    // Injectable for unit tests; production uses the real transporter.
+    deps: {
+      transporter?: Pick<nodemailer.Transporter, 'sendMail'>;
+      sleep?: (ms: number) => Promise<void>;
+    } = {},
+  ) {
+    this.transporter =
+      deps.transporter ??
+      nodemailer.createTransport({
+        host: env.SMTP_HOST,
+        port: Number(env.SMTP_PORT ?? 587),
+        secure: Number(env.SMTP_PORT ?? 587) === 465,
+        auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+        // Short timeouts so a hung DNS/connection fails fast and the retry
+        // below gets its chance instead of hanging the notification.
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 20_000,
+      });
     this.from = env.SMTP_USER as string;
     this.notifyEmail = env.ORDER_NOTIFY_EMAIL as string;
+    this.sleep =
+      deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   async sendOrderNotification(order: OrderNotification): Promise<void> {
-    await this.transporter.sendMail({
+    const message = {
       from: this.from,
       to: this.notifyEmail,
       subject: `سفارش تازه — ${order.customerName} — ${formatToman(order.totalToman)}`,
       text: buildOrderEmailText(order),
-    });
+    };
+    // Retry transient failures (e.g. a momentary DNS timeout, seen live on
+    // 2026-12-26): one blip must not lose the order email forever. Still
+    // fire-and-forget from the order path; final failure is logged loudly
+    // with the order id and rethrown for the caller's catch.
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= MAIL_MAX_ATTEMPTS; attempt += 1) {
+      try {
+        await this.transporter.sendMail(message);
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < MAIL_MAX_ATTEMPTS) {
+          console.warn(
+            `[mail] Order ${order.orderId} notification attempt ${attempt}/${MAIL_MAX_ATTEMPTS} failed, retrying:`,
+            error instanceof Error ? error.message : error,
+          );
+          await this.sleep(MAIL_RETRY_DELAYS_MS[attempt - 1]);
+        }
+      }
+    }
+    console.error(
+      `[mail] Order ${order.orderId} notification FAILED after ${MAIL_MAX_ATTEMPTS} attempts — owner was NOT emailed:`,
+      lastError,
+    );
+    throw lastError;
   }
 }
 

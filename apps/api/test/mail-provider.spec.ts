@@ -60,3 +60,41 @@ describe('order email text', () => {
     expect(text).toContain('اتومایزر');
   });
 });
+
+describe('smtp retry behaviour', () => {
+  const env = {
+    SMTP_HOST: 'smtp.example.com',
+    SMTP_USER: 'owner@example.com',
+    SMTP_PASS: 'app-password',
+    ORDER_NOTIFY_EMAIL: 'owner@example.com',
+  };
+
+  it('retries transient failures and eventually sends', async () => {
+    const sendMail = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('DNS lookup timed out'))
+      .mockRejectedValueOnce(new Error('connection reset'))
+      .mockResolvedValueOnce({ messageId: 'ok' });
+    const sleep = jest.fn().mockResolvedValue(undefined);
+    const provider = new SmtpMailProvider(env, {
+      transporter: { sendMail },
+      sleep,
+    });
+    await expect(provider.sendOrderNotification(sampleOrder)).resolves.toBeUndefined();
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after 3 attempts and throws', async () => {
+    const sendMail = jest.fn().mockRejectedValue(new Error('still down'));
+    const sleep = jest.fn().mockResolvedValue(undefined);
+    const provider = new SmtpMailProvider(env, {
+      transporter: { sendMail },
+      sleep,
+    });
+    await expect(provider.sendOrderNotification(sampleOrder)).rejects.toThrow(
+      'still down',
+    );
+    expect(sendMail).toHaveBeenCalledTimes(3);
+  });
+});
