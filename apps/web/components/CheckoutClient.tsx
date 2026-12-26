@@ -73,11 +73,10 @@ export default function CheckoutClient() {
     try {
       const res = await fetch(`${API_URL}/orders`, {
         method: 'POST',
+        // The session rides in the httpOnly cookie; no token in page code.
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...(session
-            ? { Authorization: `Bearer ${session.accessToken}` }
-            : {}),
         },
         body: JSON.stringify({
           customerName: customerName.trim(),

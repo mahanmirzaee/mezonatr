@@ -7,7 +7,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: mezonatr
-      POSTGRES_PASSWORD: mezonatr_dev_password
+      # Dev default only (review fix): on a real server set POSTGRES_PASSWORD
+      # in the environment / .env next to this file, never commit a real one.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mezonatr_dev_password}
       POSTGRES_DB: mezonatr
     ports:
       - "5433:5432"

@@ -92,7 +92,11 @@ export default async function ProductPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        // Escape "<" so a product field can never close the script tag
+        // early (review fix); the JSON stays valid.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
       <nav className="breadcrumb" aria-label="مسیر صفحه">
         <Link href="/">خانه</Link>

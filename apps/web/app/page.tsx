@@ -33,19 +33,28 @@ function ProductRow({
 }
 
 export default async function HomePage() {
-  const [bestsellers, newest, men, women, unisex] = await Promise.all([
-    fetchProducts({ bestseller: true }),
-    fetchProducts({ isNew: true, sort: 'newest' }),
-    fetchProducts({ gender: 'MEN' }),
-    fetchProducts({ gender: 'WOMEN' }),
-    fetchProducts({ gender: 'UNISEX' }),
-  ]);
-  const apiDown = !bestsellers.ok && !newest.ok && !men.ok && !women.ok && !unisex.ok;
-  const catalogEmpty =
-    !apiDown &&
-    [bestsellers, newest, men, women, unisex].every(
-      (result) => result.products.length === 0,
-    );
+  // One catalog fetch for the whole page (review fix): the five rows are
+  // derived locally instead of five API round-trips that each returned
+  // the full catalog. Section rules match the API: unisex models appear
+  // in the men's and women's rows too, and the newest row only holds
+  // models flagged as new, newest first.
+  const catalog = await fetchProducts();
+  const all = catalog.products;
+  const inSection = (product: Product, gender: Product['gender']) =>
+    product.gender === gender || product.gender === 'UNISEX';
+  const byNewest = [...all].sort((a, b) =>
+    (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+  );
+  const bestsellers = { ok: catalog.ok, products: all.filter((p) => p.isBestseller) };
+  const newest = { ok: catalog.ok, products: byNewest.filter((p) => p.isNew) };
+  const men = { ok: catalog.ok, products: all.filter((p) => inSection(p, 'MEN')) };
+  const women = { ok: catalog.ok, products: all.filter((p) => inSection(p, 'WOMEN')) };
+  const unisex = {
+    ok: catalog.ok,
+    products: all.filter((p) => p.gender === 'UNISEX'),
+  };
+  const apiDown = !catalog.ok;
+  const catalogEmpty = !apiDown && all.length === 0;
 
   return (
     <>

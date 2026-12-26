@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { createHash, randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashPassword, verifyPassword } from './password';
 import { SMS_PROVIDER, SmsProvider } from './sms/sms-provider';
@@ -22,8 +22,24 @@ export interface AuthUser {
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 
+/**
+ * OTP codes are stored as an HMAC keyed with the server secret (review
+ * fix). A plain fast hash of a 6-digit code is brute-forceable in seconds
+ * if the database ever leaks; without the server key the stored value
+ * cannot be reversed or precomputed.
+ */
 function hashOtp(phone: string, code: string): string {
-  return createHash('sha256').update(`${phone}:${code}`).digest('hex');
+  const key =
+    process.env.OTP_HASH_SECRET ??
+    process.env.JWT_SECRET ??
+    'change-me-local-dev-only';
+  return createHmac('sha256', key).update(`${phone}:${code}`).digest('hex');
+}
+
+function otpHashMatches(stored: string, phone: string, code: string): boolean {
+  const expected = Buffer.from(hashOtp(phone, code), 'hex');
+  const actual = Buffer.from(stored, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 @Injectable()
@@ -72,6 +88,16 @@ export class AuthService {
     });
   }
 
+  /** Fresh user record for the session-restore endpoint. */
+  async me(userId: string): Promise<AuthUser> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, phone: true, name: true, role: true },
+    });
+    if (!user) throw new UnauthorizedException('نشست شما معتبر نیست؛ دوباره وارد شوید');
+    return user;
+  }
+
   // --- SMS OTP login: designed and wired, sending disabled until panel setup ---
 
   async requestOtp(dto: RequestOtpDto): Promise<{ sent: true }> {
@@ -97,7 +123,7 @@ export class AuthService {
     if (!record || record.expiresAt < new Date() || record.attempts >= OTP_MAX_ATTEMPTS) {
       throw new UnauthorizedException('کد تأیید معتبر نیست یا منقضی شده است');
     }
-    if (record.codeHash !== hashOtp(dto.phone, dto.code)) {
+    if (!otpHashMatches(record.codeHash, dto.phone, dto.code)) {
       await this.prisma.otpCode.update({
         where: { id: record.id },
         data: { attempts: { increment: 1 } },

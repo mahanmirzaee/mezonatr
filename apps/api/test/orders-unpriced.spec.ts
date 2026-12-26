@@ -58,7 +58,10 @@ describe('ordering priced variants', () => {
       discountCode: { findUnique: jest.fn() },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
-          productVariant: { update: jest.fn().mockResolvedValue({}) },
+          productVariant: {
+            update: jest.fn().mockResolvedValue({}),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
           order: {
             create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
               created.push(data);
