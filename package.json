@@ -14,7 +14,9 @@
     "dev:web": "npm run dev -w @mezonatr/web",
     "prisma:generate": "npm run prisma:generate -w @mezonatr/api",
     "prisma:migrate": "npm run prisma:migrate -w @mezonatr/api",
-    "test": "npm run test -w @mezonatr/api"
+    "test": "npm run test -w @mezonatr/api",
+    "images:decode": "node scripts/decode-product-images.mjs",
+    "prepare": "node scripts/decode-product-images.mjs"
   },
   "version": "0.1.0",
   "workspaces": [
