@@ -1187,3 +1187,193 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .hero-halo, .hero-logo, .hero-visual, .brand-marquee-track, .support-button { animation: none !important; }
 }
+
+/* ---------- Figma design alignment (feat/figma-design) ---------- */
+/* Homepage hero: solid gold badge pill + dark floating product chip,
+   matching the Figma homepage frame. */
+.hero .hero-kicker {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--deep);
+  font-weight: 800;
+}
+.hero-product-label {
+  background: var(--deep);
+  color: var(--cream);
+  border-color: var(--gold);
+  font-family: inherit;
+  font-style: normal;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* Products: gender pills, brand checkbox filter, pagination
+   (Figma products frame). */
+.gender-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.gender-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.35rem 1.2rem;
+  font-weight: 700;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.gender-pill:hover { border-color: var(--gold); color: var(--gold-dark); }
+.gender-pill.active { background: var(--deep); border-color: var(--gold); color: var(--cream); }
+
+.brand-filter {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.brand-filter legend {
+  color: var(--gold-dark);
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 0;
+  margin-bottom: 0.45rem;
+}
+.brand-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  max-height: 8.5rem;
+  overflow-y: auto;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fffefa;
+}
+.brand-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.brand-check input { width: 1rem; height: 1rem; accent-color: var(--gold-dark); }
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: center;
+  margin-top: 1.8rem;
+}
+.page-link {
+  min-width: 2.6rem;
+  text-align: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  font-weight: 700;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.page-link:hover { border-color: var(--gold); color: var(--gold-dark); }
+.page-link.active { background: var(--deep); border-color: var(--gold); color: var(--cream); }
+
+/* Login (Figma login frame): dark-green scene, dark auth card with a
+   gold border and arch outlines, gold tabs and primary button. */
+.auth-scene {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2.5rem);
+  background:
+    radial-gradient(ellipse 45% 55% at 15% 20%, rgba(176, 138, 62, 0.28), transparent),
+    radial-gradient(ellipse 40% 45% at 88% 0%, rgba(243, 229, 195, 0.13), transparent),
+    linear-gradient(165deg, var(--deep-2), var(--deep) 70%);
+  color: var(--cream);
+}
+.auth-arch {
+  position: absolute;
+  width: 300px;
+  height: 430px;
+  border: 1px solid rgba(176, 138, 62, 0.45);
+  border-radius: 999px 999px 0 0;
+  pointer-events: none;
+}
+.auth-arch-start { inset-inline-start: -110px; top: -140px; transform: rotate(-8deg); }
+.auth-arch-end { inset-inline-end: -110px; bottom: -180px; transform: rotate(8deg); }
+.auth-card-wrap { position: relative; z-index: 1; }
+.auth-brand-line {
+  text-align: center;
+  color: var(--gold);
+  letter-spacing: 0.35em;
+  font-size: 0.95rem;
+  margin: 0 0 0.4rem;
+}
+.auth-scene .page-intro { color: rgba(243, 229, 195, 0.85); text-align: center; }
+.auth-scene .form-card {
+  background: rgba(13, 47, 42, 0.78);
+  border: 1px solid rgba(176, 138, 62, 0.65);
+  color: var(--cream);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+}
+.auth-scene .field input {
+  background: rgba(243, 229, 195, 0.08);
+  border-color: rgba(176, 138, 62, 0.5);
+  color: var(--cream);
+}
+.auth-scene .field input::placeholder { color: rgba(243, 229, 195, 0.45); }
+.auth-scene .field input:focus {
+  outline: 2px solid rgba(176, 138, 62, 0.45);
+  border-color: var(--gold);
+}
+.auth-scene .field small, .auth-scene .summary-note { color: rgba(243, 229, 195, 0.7); }
+.auth-scene .tab {
+  background: transparent;
+  border-color: rgba(176, 138, 62, 0.5);
+  color: rgba(243, 229, 195, 0.75);
+}
+.auth-scene .tab.active { background: var(--gold); border-color: var(--gold); color: var(--deep); }
+.auth-scene .tab:disabled { opacity: 0.55; cursor: not-allowed; }
+.auth-scene .btn-primary { background: var(--gold); color: var(--deep); }
+.auth-scene .btn-primary:hover:not(:disabled) { background: var(--cream); color: var(--deep); }
+.auth-scene .btn-ghost { border-color: rgba(243, 229, 195, 0.4); color: var(--cream); }
+.auth-scene .btn-ghost:hover { border-color: var(--gold); color: var(--gold); background: rgba(243, 229, 195, 0.08); }
+.auth-scene .form-error { color: #ffb4ab; }
+.auth-scene .form-ok { color: #a5d6a7; }
+
+/* Forgot-password as a gold text link (Figma login frame) and the
+   show/hide password toggle. */
+.auth-forgot-link {
+  justify-self: center;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.4rem;
+  cursor: pointer;
+  color: var(--gold-dark);
+  font-weight: 700;
+}
+.auth-forgot-link:hover { text-decoration: underline; }
+.auth-scene .auth-forgot-link { color: var(--gold); }
+
+.password-field { position: relative; display: block; }
+.password-field input { width: 100%; padding-inline-end: 4.4rem; }
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--gold-dark);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0.3rem;
+}
+.auth-scene .password-toggle { color: var(--gold); }

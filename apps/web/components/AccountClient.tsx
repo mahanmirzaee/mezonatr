@@ -10,12 +10,19 @@ export default function AccountClient() {
 
   if (!session) {
     return (
-      <div className="narrow">
-        <p className="page-intro">
-          با ایمیل وارد حساب شوید یا حساب تازه بسازید؛ خرید بدون حساب هم ممکن
-          است.
-        </p>
-        <AuthForm />
+      <div className="auth-scene">
+        <span className="auth-arch auth-arch-start" aria-hidden="true" />
+        <span className="auth-arch auth-arch-end" aria-hidden="true" />
+        <div className="narrow auth-card-wrap">
+          <p className="auth-brand-line latin-display" aria-hidden="true">
+            MAISON DE PARFUM
+          </p>
+          <p className="page-intro">
+            با ایمیل وارد حساب شوید یا حساب تازه بسازید؛ خرید بدون حساب هم ممکن
+            است.
+          </p>
+          <AuthForm />
+        </div>
       </div>
     );
   }

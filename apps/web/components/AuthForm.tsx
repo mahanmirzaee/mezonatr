@@ -20,6 +20,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -185,15 +186,25 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
       {mode !== 'forgot' && (
         <label className="field">
           {mode === 'reset' ? 'رمز عبور تازه' : 'رمز عبور'}
-          <input
-            type="password"
-            dir="ltr"
-            required
-            minLength={mode === 'login' ? 1 : 8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-          />
+          <span className="password-field">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              dir="ltr"
+              required
+              minLength={mode === 'login' ? 1 : 8}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? 'پنهان' : 'نمایش'}
+            </button>
+          </span>
           {mode !== 'login' && <small>دست‌کم هشت نویسه باشد.</small>}
         </label>
       )}
@@ -216,7 +227,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
       {mode === 'login' && (
         <button
           type="button"
-          className="btn btn-ghost btn-block"
+          className="auth-forgot-link"
           onClick={() => switchMode('forgot')}
         >
           رمز عبور را فراموش کرده‌ام

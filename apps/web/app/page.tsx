@@ -68,7 +68,7 @@ export default async function HomePage() {
           <div className="hero-copy">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="hero-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={230} height={253} />
-            <p className="hero-kicker">کالکشن +۱۰۰ رایحه‌ی منتخب</p>
+            <p className="hero-kicker">✦ کالکشن +۱۰۰ رایحه‌ی منتخب</p>
             <h1>رایحه‌ای که قبل از تو <span className="gold-word">وارد می‌شود</span></h1>
             <p>
               کالکشنی از +۱۰۰ رایحه‌ی منتخب مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و
@@ -76,10 +76,10 @@ export default async function HomePage() {
             </p>
             <div className="hero-actions">
               <Link href="/products" className="btn btn-primary btn-lg">
-                مشاهده‌ی محصولات
+                مشاهده کالکشن
               </Link>
               <Link href="/finder" className="btn btn-ghost btn-lg">
-                رایحه‌یاب
+                یافتن رایحه‌ی من
               </Link>
             </div>
           </div>
@@ -88,7 +88,7 @@ export default async function HomePage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/products/creed-aventus/main.jpg" alt="کرید اونتوس" width={900} height={1200} />
             </div>
-            <span className="hero-product-label latin-display">Creed Aventus</span>
+            <span className="hero-product-label">کرید اونتوس — پرفروش‌ترین رایحه‌ی مردانه</span>
           </div>
         </div>
       </section>
