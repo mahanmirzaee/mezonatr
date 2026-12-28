@@ -1,3 +1,4 @@
+import { promises as dns } from 'node:dns';
 import * as nodemailer from 'nodemailer';
 
 /**
@@ -75,35 +76,80 @@ const MAIL_MAX_ATTEMPTS = 3;
 /** Delay before attempt 2 and 3 (increasing backoff). */
 const MAIL_RETRY_DELAYS_MS = [1_000, 3_000];
 
+
+export type HostLookup = (
+  hostname: string,
+) => Promise<{ address: string; family: number }>;
+
+/**
+ * Build SMTP transport options, resolving the host through the operating
+ * system's resolver (dns.lookup / getaddrinfo) and connecting to the
+ * resolved IPv4 address.
+ *
+ * Why: on Mahan's laptop (2026-12-28) nodemailer's internal c-ares DNS
+ * path timed out on every attempt ("DNS lookup for smtp.gmail.com timed
+ * out") behind the Happ VPN, while dns.lookup for the same host answered
+ * instantly. Connecting by IP skips the broken path; tls.servername keeps
+ * certificate validation checking the real hostname, so this is not a
+ * security downgrade. If the system lookup fails, fall back to the
+ * hostname so normal servers behave exactly as before.
+ */
+export async function buildSmtpTransportOptions(
+  env: NodeJS.ProcessEnv,
+  lookup: HostLookup = (hostname) => dns.lookup(hostname, { family: 4 }),
+): Promise<nodemailer.TransportOptions> {
+  const hostname = env.SMTP_HOST as string;
+  const port = Number(env.SMTP_PORT ?? 587);
+  let connectHost = hostname;
+  try {
+    const resolved = await lookup(hostname);
+    if (resolved?.address) {
+      connectHost = resolved.address;
+    }
+  } catch {
+    // Fall back to the hostname; nodemailer's own resolution may still work.
+  }
+  return {
+    host: connectHost,
+    port,
+    secure: port === 465,
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+    // Certificate must still be validated against the real hostname,
+    // not the IP we dialed.
+    tls: { servername: hostname },
+    // Short timeouts so a hung connection fails fast and the retry
+    // below gets its chance instead of hanging the notification.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+  } as nodemailer.TransportOptions;
+}
+
 export class SmtpMailProvider implements MailProvider {
   readonly name = 'smtp';
   readonly enabled = true;
-  private readonly transporter: Pick<nodemailer.Transporter, 'sendMail'>;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly injectedTransporter?: Pick<nodemailer.Transporter, 'sendMail'>;
+  private readonly lookup: HostLookup;
   private readonly from: string;
   private readonly notifyEmail: string;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(
     env: NodeJS.ProcessEnv,
-    // Injectable for unit tests; production uses the real transporter.
+    // Injectable for unit tests; production resolves the host through the
+    // system resolver and creates a fresh transporter per attempt, so a
+    // retry also gets a fresh DNS answer.
     deps: {
       transporter?: Pick<nodemailer.Transporter, 'sendMail'>;
       sleep?: (ms: number) => Promise<void>;
+      lookup?: HostLookup;
     } = {},
   ) {
-    this.transporter =
-      deps.transporter ??
-      nodemailer.createTransport({
-        host: env.SMTP_HOST,
-        port: Number(env.SMTP_PORT ?? 587),
-        secure: Number(env.SMTP_PORT ?? 587) === 465,
-        auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-        // Short timeouts so a hung DNS/connection fails fast and the retry
-        // below gets its chance instead of hanging the notification.
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 20_000,
-      });
+    this.env = env;
+    this.injectedTransporter = deps.transporter;
+    this.lookup =
+      deps.lookup ?? ((hostname) => dns.lookup(hostname, { family: 4 }));
     this.from = env.SMTP_USER as string;
     this.notifyEmail = env.ORDER_NOTIFY_EMAIL as string;
     this.sleep =
@@ -124,7 +170,12 @@ export class SmtpMailProvider implements MailProvider {
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAIL_MAX_ATTEMPTS; attempt += 1) {
       try {
-        await this.transporter.sendMail(message);
+        const transporter =
+          this.injectedTransporter ??
+          nodemailer.createTransport(
+            await buildSmtpTransportOptions(this.env, this.lookup),
+          );
+        await transporter.sendMail(message);
         return;
       } catch (error) {
         lastError = error;

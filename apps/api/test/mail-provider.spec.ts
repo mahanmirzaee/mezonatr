@@ -98,3 +98,41 @@ describe('smtp retry behaviour', () => {
     expect(sendMail).toHaveBeenCalledTimes(3);
   });
 });
+
+import { buildSmtpTransportOptions } from '../src/notifications/mail-provider';
+
+describe('smtp host resolution (system resolver)', () => {
+  const env = {
+    SMTP_HOST: 'smtp.gmail.com',
+    SMTP_PORT: '587',
+    SMTP_USER: 'owner@example.com',
+    SMTP_PASS: 'app-password',
+    ORDER_NOTIFY_EMAIL: 'owner@example.com',
+  };
+
+  it('connects to the resolved IP but validates TLS against the hostname', async () => {
+    const lookup = jest.fn().mockResolvedValue({ address: '203.0.113.10', family: 4 });
+    const options = (await buildSmtpTransportOptions(env, lookup)) as Record<string, unknown>;
+    expect(lookup).toHaveBeenCalledWith('smtp.gmail.com');
+    expect(options.host).toBe('203.0.113.10');
+    expect(options.port).toBe(587);
+    expect(options.secure).toBe(false);
+    expect(options.tls).toEqual({ servername: 'smtp.gmail.com' });
+  });
+
+  it('falls back to the hostname when the system lookup fails', async () => {
+    const lookup = jest.fn().mockRejectedValue(new Error('ENOTFOUND'));
+    const options = (await buildSmtpTransportOptions(env, lookup)) as Record<string, unknown>;
+    expect(options.host).toBe('smtp.gmail.com');
+    expect(options.tls).toEqual({ servername: 'smtp.gmail.com' });
+  });
+
+  it('uses implicit TLS on port 465', async () => {
+    const lookup = jest.fn().mockResolvedValue({ address: '203.0.113.10', family: 4 });
+    const options = (await buildSmtpTransportOptions(
+      { ...env, SMTP_PORT: '465' },
+      lookup,
+    )) as Record<string, unknown>;
+    expect(options.secure).toBe(true);
+  });
+});
