@@ -135,6 +135,12 @@ model Order {
   // Free atomizer gift when the basket has 2+ perfumes.
   giftAtomizer  Boolean       @default(false)
   discountCode  String?
+  // Customer-facing tracking identity: a short order number plus a
+  // random tracking code. Both are shown to the customer at checkout;
+  // together with the order email they unlock POST /orders/track.
+  orderNumber   String        @unique
+  trackingCode  String
+  customerEmail String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   items         OrderItem[]

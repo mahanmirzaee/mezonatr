@@ -19,6 +19,11 @@ import {
   VerifyOtpDto,
 } from './auth.dto';
 import {
+  JWT_EXPIRES_IN_SECONDS,
+  REMEMBER_ME_EXPIRES_IN_SECONDS,
+  SHORT_SESSION_EXPIRES_IN_SECONDS,
+} from './auth.module';
+import {
   MAIL_PROVIDER,
   type MailProvider,
 } from '../notifications/mail-provider';
@@ -104,19 +109,49 @@ export class AuthService {
     private readonly mail?: MailProvider,
   ) {}
 
-  private async issueToken(user: AuthUser): Promise<{ accessToken: string; user: AuthUser }> {
-    const accessToken = await this.jwt.signAsync({
+  /**
+   * Issue a session token. `rememberMe` comes from the login/register
+   * forms; the other flows (reset, OTP) leave it undefined and keep the
+   * module-default lifetime, exactly as before.
+   * - true: 30-day token + persistent cookie of the same length.
+   * - false: 24-hour token + browser-session cookie (no maxAge).
+   * The returned cookieMaxAgeMs is null precisely when the cookie must
+   * be a session cookie; the controller mirrors it verbatim.
+   */
+  private async issueToken(
+    user: AuthUser,
+    rememberMe?: boolean,
+  ): Promise<{ accessToken: string; user: AuthUser; cookieMaxAgeMs: number | null }> {
+    const payload = {
       sub: user.id,
       email: user.email,
       phone: user.phone,
       role: user.role,
-    });
-    return { accessToken, user };
+    };
+    if (rememberMe === undefined) {
+      const accessToken = await this.jwt.signAsync(payload);
+      return {
+        accessToken,
+        user,
+        cookieMaxAgeMs: JWT_EXPIRES_IN_SECONDS * 1000,
+      };
+    }
+    const expiresIn = rememberMe
+      ? REMEMBER_ME_EXPIRES_IN_SECONDS
+      : SHORT_SESSION_EXPIRES_IN_SECONDS;
+    const accessToken = await this.jwt.signAsync(payload, { expiresIn });
+    return {
+      accessToken,
+      user,
+      cookieMaxAgeMs: rememberMe ? expiresIn * 1000 : null,
+    };
   }
 
   // --- Email login: test path until the SMS panel exists ---
 
-  async register(dto: RegisterDto): Promise<{ accessToken: string; user: AuthUser }> {
+  async register(
+    dto: RegisterDto,
+  ): Promise<{ accessToken: string; user: AuthUser; cookieMaxAgeMs: number | null }> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) throw new ConflictException('این ایمیل قبلاً ثبت شده است');
@@ -124,22 +159,27 @@ export class AuthService {
       data: { email, name: dto.name?.trim() || null, passwordHash: await hashPassword(dto.password) },
       select: { id: true, email: true, phone: true, name: true, role: true },
     });
-    return this.issueToken(user);
+    return this.issueToken(user, dto.rememberMe ?? false);
   }
 
-  async login(dto: LoginDto): Promise<{ accessToken: string; user: AuthUser }> {
+  async login(
+    dto: LoginDto,
+  ): Promise<{ accessToken: string; user: AuthUser; cookieMaxAgeMs: number | null }> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user?.passwordHash || !(await verifyPassword(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('ایمیل یا رمز عبور درست نیست');
     }
-    return this.issueToken({
-      id: user.id,
-      email: user.email,
-      phone: user.phone,
-      name: user.name,
-      role: user.role,
-    });
+    return this.issueToken(
+      {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        name: user.name,
+        role: user.role,
+      },
+      dto.rememberMe ?? false,
+    );
   }
 
   /** Fresh user record for the session-restore endpoint. */
@@ -208,7 +248,7 @@ export class AuthService {
 
   async resetPassword(
     dto: ResetPasswordDto,
-  ): Promise<{ accessToken: string; user: AuthUser }> {
+  ): Promise<{ accessToken: string; user: AuthUser; cookieMaxAgeMs: number | null }> {
     const email = dto.email.trim().toLowerCase();
     const delegate = passwordResetDelegate(this.prisma);
     const record = await delegate.findFirst({
@@ -254,7 +294,7 @@ export class AuthService {
     return { sent: true };
   }
 
-  async verifyOtp(dto: VerifyOtpDto): Promise<{ accessToken: string; user: AuthUser }> {
+  async verifyOtp(dto: VerifyOtpDto): Promise<{ accessToken: string; user: AuthUser; cookieMaxAgeMs: number | null }> {
     const record = await this.prisma.otpCode.findFirst({
       where: { phone: dto.phone, consumedAt: null },
       orderBy: { createdAt: 'desc' },

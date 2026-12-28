@@ -58,13 +58,13 @@ interface Store {
   toggleCompare: (product: Product) => void;
   inCompare: (slug: string) => boolean;
   session: Session | null;
-  login: (email: string, password: string) => Promise<string | null>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<string | null>;
   resetPassword: (
     email: string,
     code: string,
     newPassword: string,
   ) => Promise<string | null>;
-  register: (email: string, password: string, name?: string) => Promise<string | null>;
+  register: (email: string, password: string, name?: string, rememberMe?: boolean) => Promise<string | null>;
   logout: () => void;
   ready: boolean;
 }
@@ -96,7 +96,7 @@ function write(key: string, value: unknown) {
 
 async function authCall(
   path: 'login' | 'register' | 'reset-password',
-  body: Record<string, string>,
+  body: Record<string, string | boolean>,
 ): Promise<{ session?: Session; error?: string }> {
   try {
     const res = await fetch(`${API_URL}/auth/${path}`, {
@@ -232,15 +232,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const { session: next, error } = await authCall('login', { email, password });
+  const login = useCallback(async (email: string, password: string, rememberMe?: boolean) => {
+    const { session: next, error } = await authCall('login', {
+      email,
+      password,
+      rememberMe: rememberMe ?? false,
+    });
     if (next) setSession(next);
     return error ?? null;
   }, []);
 
   const register = useCallback(
-    async (email: string, password: string, name?: string) => {
-      const body: Record<string, string> = { email, password };
+    async (email: string, password: string, name?: string, rememberMe?: boolean) => {
+      const body: Record<string, string | boolean> = {
+        email,
+        password,
+        rememberMe: rememberMe ?? false,
+      };
       if (name?.trim()) body.name = name.trim();
       const { session: next, error } = await authCall('register', body);
       if (next) setSession(next);

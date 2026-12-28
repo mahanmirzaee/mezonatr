@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsEmail,
   IsInt,
   IsOptional,
   IsString,
@@ -45,10 +46,36 @@ export class CreateOrderDto {
   @MaxLength(40)
   discountCode?: string;
 
+  // Optional: used only so the customer can track this order later
+  // (signed-in customers fall back to their account email instead).
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(120)
+  email?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items!: OrderItemDto[];
+}
+
+/**
+ * Order-tracking lookup: all three fields must match the same order.
+ * Validation only checks shape; OrdersService.track answers one
+ * generic 404 for every mismatch.
+ */
+export class TrackOrderDto {
+  @IsString()
+  @MaxLength(20)
+  orderNumber!: string;
+
+  @IsEmail()
+  @MaxLength(120)
+  email!: string;
+
+  @IsString()
+  @MaxLength(40)
+  trackingCode!: string;
 }

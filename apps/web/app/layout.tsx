@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import BackToTop from '@/components/BackToTop';
 import Header from '@/components/Header';
 import SupportWidget from '@/components/SupportWidget';
 import { StoreProvider } from '@/lib/store';
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <Link href="/products?gender=WOMEN">عطر زنانه</Link>
                 <Link href="/products?gender=UNISEX">عطر یونیسکس</Link>
                 <Link href="/finder">رایحه‌یاب</Link>
+                <Link href="/track-order">پیگیری سفارش</Link>
               </nav>
               <div>
                 <p>در تهران پرداخت در محل و ارسال رایگان است.</p>
@@ -69,6 +71,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
           </footer>
           <SupportWidget />
+          <BackToTop />
         </StoreProvider>
       </body>
     </html>

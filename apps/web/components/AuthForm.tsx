@@ -20,6 +20,7 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,9 +71,9 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
     setError(null);
     const failure =
       mode === 'login'
-        ? await login(email.trim(), password)
+        ? await login(email.trim(), password, rememberMe)
         : mode === 'register'
-          ? await register(email.trim(), password, name)
+          ? await register(email.trim(), password, name, rememberMe)
           : await resetPassword(email.trim(), code.trim(), password);
     setBusy(false);
     if (failure) setError(failure);
@@ -206,6 +207,18 @@ export default function AuthForm({ onDone }: { onDone?: () => void }) {
             </button>
           </span>
           {mode !== 'login' && <small>دست‌کم هشت نویسه باشد.</small>}
+        </label>
+      )}
+
+      {(mode === 'login' || mode === 'register') && (
+        <label className="remember-me">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(event) => setRememberMe(event.target.checked)}
+          />
+          مرا به خاطر بسپار
+          <small>با این گزینه سی روز وارد حساب می‌مانید؛ بدون آن، با بستن مرورگر خارج می‌شوید.</small>
         </label>
       )}
 

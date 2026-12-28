@@ -977,16 +977,17 @@ main {
   background: linear-gradient(180deg, rgba(10,36,32,0.97), rgba(13,47,42,0.96));
   border-bottom: 1px solid rgba(176,138,62,0.55);
   color: var(--cream);
-  transition: padding 0.3s ease, box-shadow 0.3s ease;
+  transition: box-shadow 0.3s ease;
 }
+/* Compact is visual-only (shadow): it must never change header height.
+   Hiding the topbar / shrinking the brand on scroll changed the sticky
+   header's height, which shifted content and made scroll oscillate
+   around the threshold — the visible jumping/flicker while scrolling. */
 .site-header.compact { box-shadow: 0 10px 30px rgba(10,36,32,0.35); }
-.site-header.compact .brand-mark { width: 46px; }
-.site-header.compact .logo { font-size: 1.25rem; }
-.site-header.compact .topbar { display: none; }
 .brand { display: inline-flex; align-items: center; gap: 0.7rem; }
-.brand-mark { width: 64px; height: auto; transition: width 0.3s ease; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35)); }
+.brand-mark { width: 64px; height: auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35)); }
 .brand-text { display: grid; line-height: 1.25; }
-.brand .logo { color: var(--cream); font-size: 1.55rem; transition: font-size 0.3s ease; }
+.brand .logo { color: var(--cream); font-size: 1.55rem; }
 .brand .logo::after { background: linear-gradient(90deg, var(--gold), transparent); }
 .brand-latin { color: var(--gold); letter-spacing: 0.32em; font-size: 0.72rem; }
 .header-search { background: rgba(255,253,248,0.96); border-color: rgba(176,138,62,0.6); }
@@ -1362,10 +1363,14 @@ main {
 .auth-scene .auth-forgot-link { color: var(--gold); }
 
 .password-field { position: relative; display: block; }
-.password-field input { width: 100%; padding-inline-end: 4.4rem; }
+/* Physical (not logical) positioning here on purpose: the input is dir="ltr"
+   inside an RTL page, so inline-end resolves to opposite sides for the input
+   and the toggle, which made the toggle overlap the typed password. */
+.password-field input { width: 100%; padding-right: 4.4rem; }
 .password-toggle {
   position: absolute;
-  inset-inline-end: 0.45rem;
+  right: 0.45rem;
+  left: auto;
   top: 50%;
   transform: translateY(-50%);
   border: 0;
@@ -1377,3 +1382,138 @@ main {
   padding: 0.2rem 0.3rem;
 }
 .auth-scene .password-toggle { color: var(--gold); }
+
+/* ---------- remember me ---------- */
+.remember-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.remember-me input { width: 1.1rem; height: 1.1rem; accent-color: var(--gold-dark); cursor: pointer; }
+.remember-me small { flex-basis: 100%; color: var(--muted); font-weight: 400; }
+.auth-scene .remember-me small { color: rgba(243, 229, 195, 0.75); }
+
+/* ---------- back to top ---------- */
+/* Physical left: the support widget sits at the physical right in this
+   RTL layout (inset-inline-start), so the two can never overlap. The
+   button is always mounted; visibility toggles opacity only, so it
+   never shifts the layout. */
+.back-to-top {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s, background 0.2s ease;
+}
+.back-to-top.visible { opacity: 1; visibility: visible; transform: translateY(0); }
+.back-to-top:hover { background: var(--gold-dark); }
+
+/* ---------- order tracking ---------- */
+.track-keep { display: grid; gap: 0.4rem; justify-items: center; }
+.track-keep p { margin: 0; }
+.track-keep strong { letter-spacing: 0.06em; }
+
+.track-result {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.4rem;
+  margin-top: 1.6rem;
+  display: grid;
+  gap: 1.1rem;
+  animation: fade-up 0.5s ease both;
+}
+.track-result h2 { margin: 0; font-size: 1.2rem; }
+.track-result h2 strong { letter-spacing: 0.04em; }
+.track-cancelled { border-color: var(--danger); }
+.track-cancelled h2 { color: var(--danger); }
+.track-cancelled p { margin: 0; color: var(--muted); }
+
+.track-stepper { position: relative; padding: 0.4rem 0 0.2rem; }
+.track-line {
+  position: absolute;
+  top: 1.43rem;
+  inset-inline-start: 12.5%;
+  inset-inline-end: 12.5%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  overflow: hidden;
+}
+.track-line-fill {
+  height: 100%;
+  width: var(--track-progress, 0%);
+  background: linear-gradient(90deg, var(--gold), var(--gold-dark));
+  border-radius: 999px;
+  transition: width 0.9s ease;
+  animation: track-fill-in 0.9s ease both;
+}
+@keyframes track-fill-in {
+  from { width: 0; }
+  to { width: var(--track-progress, 0%); }
+}
+
+.track-step {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  width: 25%;
+  text-align: center;
+  vertical-align: top;
+}
+.track-dot {
+  position: relative;
+  z-index: 1;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.track-step.done .track-dot { background: var(--gold); border-color: var(--gold); color: #fff; }
+.track-step.current .track-dot { background: var(--ink); border-color: var(--gold); color: #fff; }
+.track-step.current .track-dot::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  animation: track-pulse 1.6s ease-out infinite;
+}
+@keyframes track-pulse {
+  0% { transform: scale(0.72); opacity: 0.9; }
+  70% { transform: scale(1.12); opacity: 0; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+.track-step-label { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+.track-step.done .track-step-label { color: var(--gold-dark); font-weight: 700; }
+.track-step.current .track-step-label { color: var(--ink); font-weight: 800; }
+
+.track-current-label { margin: 0; color: var(--muted); text-align: center; }
+.track-current-label strong { color: var(--gold-dark); }
+.track-summary { display: grid; gap: 0.5rem; border-top: 1px dashed var(--border); padding-top: 1rem; }
+.track-summary .summary-row { margin: 0; }

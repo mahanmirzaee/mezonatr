@@ -10,7 +10,6 @@ import {
   ResetPasswordDto,
   VerifyOtpDto,
 } from './auth.dto';
-import { JWT_EXPIRES_IN_SECONDS } from './auth.module';
 import {
   AuthedRequest,
   JwtAuthGuard,
@@ -20,6 +19,8 @@ import {
 interface AuthResult {
   accessToken: string;
   user: AuthUser;
+  /** Null means a browser-session cookie: no maxAge is set at all. */
+  cookieMaxAgeMs: number | null;
 }
 
 /**
@@ -32,13 +33,17 @@ interface AuthResult {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  private setSessionCookie(res: Response, accessToken: string): void {
-    res.cookie(SESSION_COOKIE, accessToken, {
+  private setSessionCookie(res: Response, auth: AuthResult): void {
+    res.cookie(SESSION_COOKIE, auth.accessToken, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: JWT_EXPIRES_IN_SECONDS * 1000,
+      // «مرا به خاطر بسپار» unchecked arrives as null: omit maxAge so
+      // the browser drops the cookie when the session ends.
+      ...(auth.cookieMaxAgeMs === null
+        ? {}
+        : { maxAge: auth.cookieMaxAgeMs }),
     });
   }
 
@@ -47,7 +52,7 @@ export class AuthController {
     result: Promise<AuthResult>,
   ): Promise<{ user: AuthUser }> {
     const auth = await result;
-    this.setSessionCookie(res, auth.accessToken);
+    this.setSessionCookie(res, auth);
     // Cookie only: the token itself never leaves in the response body.
     return { user: auth.user };
   }

@@ -10,6 +10,8 @@ interface OrderResponse {
   id?: string;
   totalToman?: number;
   giftAtomizer?: boolean;
+  orderNumber?: string;
+  trackingCode?: string;
   message?: string | string[];
 }
 
@@ -17,6 +19,7 @@ export default function CheckoutClient() {
   const { cart, cartCount, cartSubtotal, clearCart, session, ready } = useStore();
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
   const [discountCode, setDiscountCode] = useState('');
@@ -43,6 +46,23 @@ export default function CheckoutClient() {
           </p>
         )}
         {done.giftAtomizer && <p>اتومایزر هدیه همراه سفارش شما ارسال می‌شود.</p>}
+        {done.orderNumber && done.trackingCode && (
+          <div className="note-box track-keep">
+            <p>
+              شماره‌ی سفارش: <strong dir="ltr">{done.orderNumber}</strong>
+            </p>
+            <p>
+              کد رهگیری: <strong dir="ltr">{done.trackingCode}</strong>
+            </p>
+            <p>
+              این دو را نگه دارید؛ با آن‌ها و ایمیلی که هنگام ثبت سفارش
+              دادید، هر لحظه می‌توانید وضعیت سفارش را ببینید.
+            </p>
+            <Link href="/track-order" className="btn btn-ghost">
+              پیگیری سفارش
+            </Link>
+          </div>
+        )}
         <p>
           {isTehran
             ? 'پرداخت هنگام تحویل در محل انجام می‌شود و ارسال در تهران رایگان است.'
@@ -84,6 +104,7 @@ export default function CheckoutClient() {
           city: city.trim(),
           address: address.trim(),
           ...(discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
+          ...(email.trim() ? { email: email.trim() } : {}),
           items: cart.map((item) => ({
             variantId: item.variantId,
             quantity: item.quantity,
@@ -155,6 +176,19 @@ export default function CheckoutClient() {
               autoComplete="tel"
               placeholder="09123456789"
             />
+          </label>
+          <label className="field">
+            ایمیل (اختیاری، برای پیگیری سفارش)
+            <input
+              type="email"
+              dir="ltr"
+              maxLength={120}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              placeholder="name@example.com"
+            />
+            <small>با این ایمیل و کد رهگیری، بعداً وضعیت سفارش را پیگیری می‌کنید.</small>
           </label>
           <label className="field">
             شهر
