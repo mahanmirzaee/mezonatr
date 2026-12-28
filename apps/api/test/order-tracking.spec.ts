@@ -4,9 +4,10 @@ import { OrdersService } from '../src/orders/orders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /**
- * Order tracking: the lookup must succeed only when order number,
- * email AND tracking code all match the same order, and every
- * mismatch must produce the same generic 404.
+ * Order tracking: the lookup must succeed only when the order
+ * number AND the tracking code match the same order (two fields —
+ * owner decision 2026-12-28), and every mismatch must produce the
+ * same generic 404.
  */
 const STORED_ORDER = {
   id: 'order-1',
@@ -40,12 +41,11 @@ function serviceWithOrder(order: unknown) {
 
 const goodLookup = {
   orderNumber: 'MZ-123456',
-  email: 'customer@example.com',
   trackingCode: 'AB3DEF7GHJKM',
 };
 
 describe('order tracking (POST /orders/track service)', () => {
-  it('returns the order when all three fields match exactly', async () => {
+  it('returns the order when both fields match exactly', async () => {
     const service = serviceWithOrder(STORED_ORDER);
     const result = await service.track(goodLookup);
     expect(result.orderNumber).toBe('MZ-123456');
@@ -56,11 +56,10 @@ describe('order tracking (POST /orders/track service)', () => {
     ]);
   });
 
-  it('matches the email case-insensitively and trims the code', async () => {
+  it('trims and uppercases the number and the code before matching', async () => {
     const service = serviceWithOrder(STORED_ORDER);
     const result = await service.track({
       orderNumber: ' mz-123456 ',
-      email: '  Customer@Example.COM ',
       trackingCode: ' ab3def7ghjkm ',
     });
     expect(result.orderNumber).toBe('MZ-123456');
@@ -73,11 +72,11 @@ describe('order tracking (POST /orders/track service)', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('answers the generic 404 for a wrong email', async () => {
+  it('does not need an email: the two fields alone are enough', async () => {
     const service = serviceWithOrder(STORED_ORDER);
-    await expect(
-      service.track({ ...goodLookup, email: 'someone-else@example.com' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    const result = await service.track({ ...goodLookup });
+    expect(result.orderNumber).toBe('MZ-123456');
+    expect(result.status).toBe(OrderStatus.SHIPPED);
   });
 
   it('answers the generic 404 for a wrong tracking code', async () => {
