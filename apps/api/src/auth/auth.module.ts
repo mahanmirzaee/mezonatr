@@ -32,6 +32,16 @@ export const JWT_EXPIRES_IN_SECONDS = Number(
   process.env.JWT_EXPIRES_IN_SECONDS ?? 7 * 24 * 60 * 60,
 );
 
+/** «مرا به خاطر بسپار» checked: the session lasts thirty days. */
+export const REMEMBER_ME_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Remember-me NOT checked: the JWT lives one day and the cookie is a
+ * browser-session cookie (no maxAge), so closing the browser or a day
+ * passing — whichever comes first — ends the session.
+ */
+export const SHORT_SESSION_EXPIRES_IN_SECONDS = 24 * 60 * 60;
+
 @Module({
   imports: [
     NotificationsModule,

@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod } from '@prisma/client';
+import { randomInt } from 'node:crypto';
 
 /**
  * Phase-1 selling rules (Mahan, 2026-12-24/25), kept as pure functions so
@@ -33,6 +34,29 @@ export function totalQuantity(lines: PricedLine[]): number {
 
 export function hasAtomizerGift(lines: PricedLine[]): boolean {
   return totalQuantity(lines) >= 2;
+}
+
+/**
+ * Customer-facing order number: «MZ-» plus six digits. The space is
+ * large (900k) and OrdersService retries on the unique constraint, so
+ * a collision costs one retry, never a failed checkout.
+ */
+export function generateOrderNumber(): string {
+  return `MZ-${randomInt(100_000, 1_000_000)}`;
+}
+
+/**
+ * Tracking code alphabet without look-alike characters (no 0/O, 1/I/L),
+ * so a customer can read the code off a screen or note without errors.
+ */
+const TRACKING_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+export function generateTrackingCode(length = 12): string {
+  let code = '';
+  for (let i = 0; i < length; i += 1) {
+    code += TRACKING_CODE_ALPHABET[randomInt(TRACKING_CODE_ALPHABET.length)];
+  }
+  return code;
 }
 
 export function calculateTotals(

@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -14,6 +14,11 @@ export class RegisterDto {
   @MinLength(2)
   @MaxLength(80)
   name?: string;
+
+  /** «مرا به خاطر بسپار»: a 30-day session instead of a short one. */
+  @IsOptional()
+  @IsBoolean()
+  rememberMe?: boolean;
 }
 
 export class LoginDto {
@@ -24,6 +29,11 @@ export class LoginDto {
   @MinLength(1)
   @MaxLength(128)
   password!: string;
+
+  /** «مرا به خاطر بسپار»: a 30-day session instead of a short one. */
+  @IsOptional()
+  @IsBoolean()
+  rememberMe?: boolean;
 }
 
 export class RequestOtpDto {

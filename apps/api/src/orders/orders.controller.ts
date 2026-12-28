@@ -6,7 +6,7 @@ import {
   type AuthedRequest,
   type JwtPayload,
 } from '../auth/jwt-auth.guard';
-import { CreateOrderDto } from './orders.dto';
+import { CreateOrderDto, TrackOrderDto } from './orders.dto';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
@@ -35,5 +35,16 @@ export class OrdersController {
       }
     }
     return this.orders.create(dto, userId);
+  }
+
+  /**
+   * Customer order tracking: order number + email + tracking code must
+   * all match one order. Tightly throttled because the order number is
+   * short; the service answers one generic 404 for every mismatch.
+   */
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @Post('track')
+  track(@Body() dto: TrackOrderDto) {
+    return this.orders.track(dto);
   }
 }
