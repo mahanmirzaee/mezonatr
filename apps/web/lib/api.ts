@@ -10,12 +10,26 @@
 export type Gender = 'MEN' | 'WOMEN' | 'UNISEX';
 export type SortKey = 'newest' | 'bestseller' | 'price-asc' | 'price-desc';
 
+export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+
 export interface ProductVariant {
   id: string;
   volumeMl: number;
   priceToman: number | null;
   compareAtToman: number | null;
-  stock: number;
+  /** Exact stock is admin-only; customers get a three-state status. */
+  stockStatus: StockStatus;
+  inStock: boolean;
+  /** Present only on the admin products endpoint. */
+  stock?: number;
+}
+
+/** Customer-facing stock label; never an exact count. */
+export function stockLabel(variant: ProductVariant | undefined): string {
+  if (!variant) return 'حجم را انتخاب کنید';
+  if (variant.stockStatus === 'OUT_OF_STOCK') return 'ناموجود';
+  if (variant.stockStatus === 'LOW_STOCK') return 'رو به اتمام';
+  return 'موجود';
 }
 
 export interface Product {
@@ -40,6 +54,8 @@ export interface Product {
   image100Url: string | null;
   isBestseller: boolean;
   isNew: boolean;
+  /** Explicit order in the «تازه‌ترین‌ها» row (1 = first), if any. */
+  newOrder?: number | null;
   /** ISO timestamp from the API; used for the home page's newest row. */
   createdAt?: string;
   variants: ProductVariant[];
@@ -147,8 +163,16 @@ function refine(products: Product[], params: ProductQuery): Product[] {
       });
       break;
     }
+    case 'newest':
+      // Explicit catalog order, never seed timestamps.
+      list.sort(
+        (a, b) =>
+          (a.newOrder ?? Number.MAX_SAFE_INTEGER) -
+          (b.newOrder ?? Number.MAX_SAFE_INTEGER),
+      );
+      break;
     default:
-      break; // newest: API order
+      break;
   }
   return list;
 }

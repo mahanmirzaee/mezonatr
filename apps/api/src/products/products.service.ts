@@ -27,6 +27,55 @@ export function paginate<T>(items: T[], page?: string, limit?: string): T[] {
 export type ProductSort = 'newest' | 'bestseller' | 'price-asc' | 'price-desc';
 
 /**
+ * Public stock state. Exact counts are internal: customers only see
+ * whether a variant is available, running low, or gone. «رو به اتمام»
+ * starts at 3 or fewer — with the shop's 10–15 starting stock, a higher
+ * threshold would mark most of the catalog as nearly gone.
+ */
+export const LOW_STOCK_THRESHOLD = 3;
+export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+
+export function stockStatus(stock: number): StockStatus {
+  if (stock <= 0) return 'OUT_OF_STOCK';
+  if (stock <= LOW_STOCK_THRESHOLD) return 'LOW_STOCK';
+  return 'IN_STOCK';
+}
+
+/**
+ * Strip exact stock from a product before it leaves the public API:
+ * no count, and nothing derived from the count beyond the three-state
+ * status. The cart UI caps quantity at the per-line order limit (20)
+ * and the server re-checks real stock at checkout.
+ */
+export function toPublicProduct<
+  T extends { variants: Array<Record<string, unknown> & { stock: number }> },
+>(product: T) {
+  return {
+    ...product,
+    variants: product.variants.map((variant) => {
+      const { stock, ...rest } = variant;
+      return {
+        ...rest,
+        stockStatus: stockStatus(stock),
+        inStock: stock > 0,
+      };
+    }),
+  };
+}
+
+/**
+ * Deterministic «تازه‌ترین‌ها» order: explicit newOrder from the
+ * catalog (1 = first), never seed creation timestamps. Models without
+ * an explicit order keep their incoming order after the ordered ones.
+ */
+export function sortByNewOrder<T>(products: T[]): T[] {
+  const orderOf = (product: T): number =>
+    (product as { newOrder?: number | null }).newOrder ??
+    Number.MAX_SAFE_INTEGER;
+  return [...products].sort((a, b) => orderOf(a) - orderOf(b));
+}
+
+/**
  * Which genders belong to a storefront section: unisex models appear in the
  * men's and women's sections too. Undefined = no gender filter.
  */
@@ -117,7 +166,12 @@ export class ProductsService {
     const sort = query.sort as ProductSort | undefined;
     const orderBy: Prisma.ProductOrderByWithRelationInput[] =
       sort === 'newest'
-        ? [{ createdAt: 'desc' }]
+        ? // Explicit catalog order first; createdAt only as a tiebreak.
+          // Cast: a stale generated client may not know newOrder yet.
+          [
+            { newOrder: { sort: 'asc', nulls: 'last' } },
+            { createdAt: 'desc' },
+          ] as Prisma.ProductOrderByWithRelationInput[]
         : // 'bestseller', price sorts (pre-sort for stable ties) and default.
           [{ isBestseller: 'desc' }, { createdAt: 'desc' }];
 
@@ -127,13 +181,15 @@ export class ProductsService {
       orderBy,
     });
 
-    if (sort === 'price-asc') {
-      return paginate(sortProductsByPrice(products, 'asc'), query.page, query.limit);
-    }
-    if (sort === 'price-desc') {
-      return paginate(sortProductsByPrice(products, 'desc'), query.page, query.limit);
-    }
-    return paginate(products, query.page, query.limit);
+    const ordered =
+      sort === 'price-asc'
+        ? sortProductsByPrice(products, 'asc')
+        : sort === 'price-desc'
+          ? sortProductsByPrice(products, 'desc')
+          : sort === 'newest' || query.isNew === 'true'
+            ? sortByNewOrder(products)
+            : products;
+    return paginate(ordered, query.page, query.limit).map(toPublicProduct);
   }
 
   async detail(slug: string) {
@@ -142,6 +198,6 @@ export class ProductsService {
       include: { variants: { orderBy: { volumeMl: 'asc' } } },
     });
     if (!product) throw new NotFoundException('این محصول پیدا نشد');
-    return product;
+    return toPublicProduct(product);
   }
 }

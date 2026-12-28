@@ -28,7 +28,6 @@ export interface CartItem {
   volumeMl: number;
   priceToman: number;
   imageUrl: string | null;
-  stock: number;
   quantity: number;
 }
 
@@ -60,6 +59,11 @@ interface Store {
   inCompare: (slug: string) => boolean;
   session: Session | null;
   login: (email: string, password: string) => Promise<string | null>;
+  resetPassword: (
+    email: string,
+    code: string,
+    newPassword: string,
+  ) => Promise<string | null>;
   register: (email: string, password: string, name?: string) => Promise<string | null>;
   logout: () => void;
   ready: boolean;
@@ -91,7 +95,7 @@ function write(key: string, value: unknown) {
 }
 
 async function authCall(
-  path: 'login' | 'register',
+  path: 'login' | 'register' | 'reset-password',
   body: Record<string, string>,
 ): Promise<{ session?: Session; error?: string }> {
   try {
@@ -159,14 +163,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (product: Product, variantId: string, quantity = 1): boolean => {
       const variant = product.variants.find((v) => v.id === variantId);
       // Unpriced («قیمت به‌زودی») or out-of-stock variants never enter the cart.
-      if (!variant || variant.priceToman === null || variant.stock <= 0) return false;
+      // Quantity caps at the per-line order limit (20); exact stock is
+      // internal and re-checked by the server at checkout.
+      if (!variant || variant.priceToman === null || !variant.inStock) return false;
       const priceToman = variant.priceToman;
       setCart((prev) => {
         const existing = prev.find((item) => item.variantId === variantId);
         if (existing) {
           return prev.map((item) =>
             item.variantId === variantId
-              ? { ...item, quantity: Math.min(item.quantity + quantity, variant.stock) }
+              ? { ...item, quantity: Math.min(item.quantity + quantity, 20) }
               : item,
           );
         }
@@ -181,8 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             priceToman,
             // One photo per product: cart always shows the main shot.
             imageUrl: product.imageUrl,
-            stock: variant.stock,
-            quantity: Math.min(quantity, variant.stock),
+            quantity: Math.min(quantity, 20),
           },
         ];
       });
@@ -197,7 +202,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ? prev.filter((item) => item.variantId !== variantId)
         : prev.map((item) =>
             item.variantId === variantId
-              ? { ...item, quantity: Math.min(quantity, Math.max(item.stock, 1)) }
+              ? { ...item, quantity: Math.min(quantity, 20) }
               : item,
           ),
     );
@@ -244,6 +249,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const resetPassword = useCallback(
+    async (email: string, code: string, newPassword: string) => {
+      const { session: next, error } = await authCall('reset-password', {
+        email,
+        code,
+        newPassword,
+      });
+      if (next) setSession(next);
+      return error ?? null;
+    },
+    [],
+  );
+
   const logout = useCallback(() => {
     setSession(null);
     // Clear the httpOnly cookie server-side; fire-and-forget.
@@ -274,13 +292,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session,
       login,
       register,
+      resetPassword,
       logout,
       ready,
     }),
     [
       cart, addToCart, setQuantity, removeFromCart, clearCart,
       wishlist, toggleWishlist, compare, toggleCompare,
-      session, login, register, logout, ready,
+      session, login, register, resetPassword, logout, ready,
     ],
   );
 

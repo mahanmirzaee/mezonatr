@@ -11,6 +11,7 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(2)
   @MaxLength(80)
   name?: string;
 }
@@ -37,4 +38,22 @@ export class VerifyOtpDto {
 
   @Matches(/^\d{4,6}$/, { message: 'کد تأیید معتبر نیست' })
   code!: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail()
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @IsEmail()
+  email!: string;
+
+  @Matches(/^\d{6}$/, { message: 'کد بازیابی معتبر نیست' })
+  code!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  newPassword!: string;
 }

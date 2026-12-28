@@ -2,7 +2,14 @@ import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AuthService, AuthUser } from './auth.service';
-import { LoginDto, RegisterDto, RequestOtpDto, VerifyOtpDto } from './auth.dto';
+import {
+  ForgotPasswordDto,
+  LoginDto,
+  RegisterDto,
+  RequestOtpDto,
+  ResetPasswordDto,
+  VerifyOtpDto,
+} from './auth.dto';
 import { JWT_EXPIRES_IN_SECONDS } from './auth.module';
 import {
   AuthedRequest,
@@ -55,6 +62,23 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     return this.withCookie(res, this.auth.login(dto));
+  }
+
+  /** Forgot password: emails a reset code; answer never reveals accounts. */
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto);
+  }
+
+  /** Reset password with the emailed code; signs the user in on success. */
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @Post('reset-password')
+  resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.withCookie(res, this.auth.resetPassword(dto));
   }
 
   /** SMS OTP request. Returns 503 honestly until the SMS panel exists. */

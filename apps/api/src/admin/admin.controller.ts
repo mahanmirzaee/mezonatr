@@ -77,26 +77,87 @@ export function isTransitionAllowed(from: OrderStatus, to: OrderStatus): boolean
 export class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Paginated, searchable order list (no longer just the last 100).
+   * Search matches customer name, phone, city or the order id itself;
+   * status filters to one order state. Legacy skip/take still work.
+   */
   @Get('orders')
-  orders(@Query('skip') skipRaw?: string, @Query('take') takeRaw?: string) {
-    const skip = Math.max(0, Number.parseInt(skipRaw ?? '0', 10) || 0);
-    const take = Math.min(
-      200,
-      Math.max(1, Number.parseInt(takeRaw ?? '100', 10) || 100),
+  async orders(
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+    @Query('search') searchRaw?: string,
+    @Query('status') statusRaw?: string,
+    @Query('skip') skipRaw?: string,
+    @Query('take') takeRaw?: string,
+  ) {
+    const pageSize = Math.min(
+      100,
+      Math.max(
+        1,
+        Number.parseInt(pageSizeRaw ?? takeRaw ?? '20', 10) || 20,
+      ),
     );
-    return this.prisma.order.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: { product: { select: { nameFa: true, slug: true } } },
+    const skipFromPage =
+      (Math.max(1, Number.parseInt(pageRaw ?? '1', 10) || 1) - 1) * pageSize;
+    const skip =
+      skipRaw !== undefined
+        ? Math.max(0, Number.parseInt(skipRaw, 10) || 0)
+        : skipFromPage;
+    const page = Math.floor(skip / pageSize) + 1;
+
+    const where: Record<string, unknown> = {};
+    const status = statusRaw?.trim().toUpperCase();
+    if (status && Object.values(OrderStatus).includes(status as OrderStatus)) {
+      where.status = status;
+    }
+    const search = searchRaw?.trim();
+    if (search) {
+      const contains = { contains: search, mode: 'insensitive' as const };
+      where.OR = [
+        { customerName: contains },
+        { phone: { contains: search } },
+        { city: contains },
+        { id: { contains: search } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.order.count({ where: where as never }),
+      this.prisma.order.findMany({
+        where: where as never,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          items: {
+            include: {
+              variant: {
+                include: { product: { select: { nameFa: true, slug: true } } },
+              },
             },
           },
         },
-      },
-      skip,
-      take,
+        skip,
+        take: pageSize,
+      }),
+    ]);
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+  /**
+   * Full catalog WITH exact stock, for the admin panel only. The public
+   * products API no longer exposes exact counts to customers.
+   */
+  @Get('products')
+  products() {
+    return this.prisma.product.findMany({
+      orderBy: [{ isBestseller: 'desc' }, { createdAt: 'desc' }],
+      include: { variants: { orderBy: { volumeMl: 'asc' } } },
     });
   }
 

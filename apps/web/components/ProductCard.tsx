@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatPrice,
   GENDER_LABEL,
+  stockLabel,
   type Product,
 } from '@/lib/api';
 import { useStore } from '@/lib/store';
@@ -21,7 +22,7 @@ export default function ProductCard({ product }: { product: Product }) {
   // One photo per product: always the main shot, volume never swaps it.
   const image = product.imageUrl;
   const priced = selected?.priceToman !== null && selected?.priceToman !== undefined;
-  const inStock = (selected?.stock ?? 0) > 0;
+  const inStock = selected?.inStock ?? false;
   const wished = inWishlist(product.slug);
   const compared = inCompare(product.slug);
 
@@ -90,17 +91,7 @@ export default function ProductCard({ product }: { product: Product }) {
             </button>
           ))}
         </div>
-        <p className="card-stock">
-          {selected
-            ? inStock
-              ? // Exact stock counts are internal (review fix): only a
-                // low-stock hint is shown, and only when it is nearly gone.
-                selected.stock <= 10
-                ? `تنها ${formatNumber(selected.stock)} عدد مانده`
-                : 'موجود'
-              : 'ناموجود'
-            : 'حجم را انتخاب کنید'}
-        </p>
+        <p className="card-stock">{stockLabel(selected)}</p>
         <p className="card-price">
           {priced && selected?.compareAtToman ? (
             <s className="compare-price">{formatPrice(selected.compareAtToman)}</s>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import Header from '@/components/Header';
+import SupportWidget from '@/components/SupportWidget';
 import { StoreProvider } from '@/lib/store';
 // Self-hosted fonts (no CDN): Vazirmatn variable for Persian UI,
 // Cormorant Garamond for the Latin brand/product-name display accents.
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </div>
             </div>
           </footer>
+          <SupportWidget />
         </StoreProvider>
       </body>
     </html>

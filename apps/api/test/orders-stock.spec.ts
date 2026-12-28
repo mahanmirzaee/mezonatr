@@ -44,6 +44,7 @@ function serviceWithStock(initialStock: number, onRead?: () => void) {
             },
           ),
         },
+        emailOutbox: { create: jest.fn(async ({ data }: { data: unknown }) => data) },
         order: {
           create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
             created.push(data);

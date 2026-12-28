@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatPrice,
   GENDER_LABEL,
+  stockLabel,
   type Product,
 } from '@/lib/api';
 import { useStore } from '@/lib/store';
@@ -24,7 +25,7 @@ export default function ProductDetail({ product }: { product: Product }) {
 
   const selected = sorted.find((variant) => variant.volumeMl === volume) ?? sorted[0];
   const priced = selected?.priceToman !== null && selected?.priceToman !== undefined;
-  const inStock = (selected?.stock ?? 0) > 0;
+  const inStock = selected?.inStock ?? false;
   const wished = inWishlist(product.slug);
   const compared = inCompare(product.slug);
 
@@ -96,13 +97,7 @@ export default function ProductDetail({ product }: { product: Product }) {
           ))}
         </div>
 
-        <p className="card-stock">
-          {selected
-            ? inStock
-              ? `موجود · ${formatNumber(selected.stock)} عدد`
-              : 'ناموجود'
-            : 'حجم را انتخاب کنید'}
-        </p>
+        <p className="card-stock">{stockLabel(selected)}</p>
         <p className="detail-price">
           {priced && selected?.compareAtToman ? (
             <s className="compare-price">{formatPrice(selected.compareAtToman)}</s>
@@ -123,7 +118,7 @@ export default function ProductDetail({ product }: { product: Product }) {
             <button
               type="button"
               onClick={() =>
-                setQuantity((q) => Math.min(q + 1, Math.max(selected?.stock ?? 1, 1)))
+                setQuantity((q) => Math.min(q + 1, 20))
               }
               aria-label="زیاد کردن تعداد"
             >

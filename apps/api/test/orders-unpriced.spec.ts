@@ -62,6 +62,7 @@ describe('ordering priced variants', () => {
             update: jest.fn().mockResolvedValue({}),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
+          emailOutbox: { create: jest.fn(async ({ data }: { data: unknown }) => data) },
           order: {
             create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
               created.push(data);

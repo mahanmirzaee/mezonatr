@@ -1,8 +1,8 @@
-import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import {
-  MAIL_PROVIDER,
-  type MailProvider,
-} from '../notifications/mail-provider';
+  emailOutboxDelegate,
+  MailOutboxService,
+} from '../notifications/mail-outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './orders.dto';
 import {
@@ -17,8 +17,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     // Optional so unit tests can construct the service with Prisma only.
     @Optional()
-    @Inject(MAIL_PROVIDER)
-    private readonly mail?: MailProvider,
+    private readonly outbox?: MailOutboxService,
   ) {}
 
   /**
@@ -99,7 +98,7 @@ export class OrdersService {
           );
         }
       }
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           userId,
           customerName: dto.customerName,
@@ -123,14 +122,12 @@ export class OrdersService {
         },
         include: { items: true },
       });
-    });
-
-    // Notify the shop owner about the new order. Fire-and-forget: mail
-    // problems must never fail or delay a customer's checkout.
-    if (this.mail) {
-      this.mail
-        .sendOrderNotification({
-          orderId: order.id,
+      // Persist-then-send: the owner-notification email is recorded in
+      // the SAME transaction as the order, so it survives a restart and
+      // is retried until delivered (see MailOutboxService).
+      await emailOutboxDelegate(tx).create({
+        data: MailOutboxService.rowFor({
+          orderId: created.id,
           customerName: dto.customerName,
           phone: dto.phone,
           city: dto.city,
@@ -144,10 +141,18 @@ export class OrdersService {
             quantity: line.quantity,
             unitPriceToman: line.unitPriceToman,
           })),
-        })
-        .catch((error: unknown) => {
-          console.error('[mail] Order notification failed:', error);
-        });
+        }),
+      });
+      return created;
+    });
+
+    // First delivery attempt right away, fire-and-forget: mail problems
+    // must never fail or delay checkout, and the persisted row is
+    // retried on schedule/startup if this attempt fails.
+    if (this.outbox) {
+      void this.outbox.processOrder(order.id).catch((error: unknown) => {
+        console.error('[mail-outbox] Immediate delivery failed:', error);
+      });
     }
 
     return order;

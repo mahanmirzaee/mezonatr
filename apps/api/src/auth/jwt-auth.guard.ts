@@ -29,7 +29,13 @@ export function cookieValue(req: Request, name: string): string | undefined {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
     if (part.slice(0, eq).trim() === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        // Malformed percent-encoding in a cookie must read as "no
+        // session" (clean 401), never as a 500.
+        return undefined;
+      }
     }
   }
   return undefined;

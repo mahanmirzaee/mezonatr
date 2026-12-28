@@ -19,6 +19,8 @@ export interface CatalogSeedItem {
   keywords: string;
   isBestseller: boolean;
   isNew: boolean;
+  /** Explicit order in the «تازه‌ترین‌ها» row (1 = first); only for isNew models. */
+  newOrder?: number;
   stock50: number;
   stock100: number;
   price50: number;
@@ -251,6 +253,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'ابسولو اونتوس absolu aventus کرید creed',
     isBestseller: false,
     isNew: true,
+    newOrder: 3,
     stock50: 10,
     stock100: 11,
     price50: 4000000,
@@ -326,6 +329,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'ساواج sauvage دیور dior',
     isBestseller: false,
     isNew: true,
+    newOrder: 1,
     stock50: 15,
     stock100: 14,
     price50: 3199000,
@@ -578,6 +582,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'گایدنس 46 guidance 46 آمواج amouage',
     isBestseller: false,
     isNew: true,
+    newOrder: 4,
     stock50: 11,
     stock100: 10,
     price50: 4800000,
@@ -678,6 +683,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'آنجلز شیر angels share کیلیان kilian',
     isBestseller: false,
     isNew: true,
+    newOrder: 2,
     stock50: 13,
     stock100: 11,
     price50: 4000000,
@@ -1330,6 +1336,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'ایلیش eilish بیلی آیلیش billie eilish',
     isBestseller: false,
     isNew: true,
+    newOrder: 5,
     stock50: 13,
     stock100: 12,
     price50: 4000000,
@@ -1355,6 +1362,7 @@ export const CATALOG: CatalogSeedItem[] = [
     keywords: 'یارا yara لطافه lattafa',
     isBestseller: false,
     isNew: true,
+    newOrder: 6,
     stock50: 15,
     stock100: 13,
     price50: 4000000,

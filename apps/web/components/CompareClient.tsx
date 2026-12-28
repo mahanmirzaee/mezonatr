@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { formatNumber, formatPrice, GENDER_LABEL, type Product } from '@/lib/api';
+import { formatPrice, GENDER_LABEL, type Product } from '@/lib/api';
 import { useStore } from '@/lib/store';
 
 function priceCell(product: Product, volumeMl: number): string {
@@ -10,8 +10,13 @@ function priceCell(product: Product, volumeMl: number): string {
 }
 
 function stockCell(product: Product): string {
-  const total = product.variants.reduce((sum, v) => sum + v.stock, 0);
-  return total > 0 ? `موجود · ${formatNumber(total)} عدد` : 'ناموجود';
+  if (product.variants.every((v) => v.stockStatus === 'OUT_OF_STOCK')) {
+    return 'ناموجود';
+  }
+  if (product.variants.some((v) => v.stockStatus === 'LOW_STOCK')) {
+    return 'رو به اتمام';
+  }
+  return 'موجود';
 }
 
 const ROWS: { label: string; value: (p: Product) => string }[] = [

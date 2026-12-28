@@ -28,6 +28,7 @@ export interface CatalogItem {
   keywords?: string | null;
   isBestseller?: boolean;
   isNew?: boolean;
+  newOrder?: number;
   stock50?: number;
   stock100?: number;
   price50?: number;
@@ -89,7 +90,10 @@ export function buildProductData(
     image100Url: orNull(item.image100Url),
     isBestseller: item.isBestseller ?? false,
     isNew: item.isNew ?? false,
-  };
+    // Explicit «تازه‌ترین‌ها» order from the catalog; cast because a
+    // stale generated client may not know the column yet.
+    ...({ newOrder: item.newOrder ?? null } as Record<string, unknown>),
+  } as Prisma.ProductUpdateInput;
 }
 
 export function buildProductCreateData(

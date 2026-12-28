@@ -21,10 +21,18 @@ export interface OrderNotification {
   lines: { nameFa: string; volumeMl: number; quantity: number; unitPriceToman: number }[];
 }
 
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
 export interface MailProvider {
   readonly name: string;
   readonly enabled: boolean;
   sendOrderNotification(order: OrderNotification): Promise<void>;
+  /** Generic send (password-reset codes, outbox delivery). */
+  sendEmail(email: OutgoingEmail): Promise<void>;
 }
 
 export const MAIL_PROVIDER = Symbol('MAIL_PROVIDER');
@@ -59,9 +67,20 @@ export function buildOrderEmailText(order: OrderNotification): string {
     .join('\n');
 }
 
+export function buildOrderEmailSubject(order: OrderNotification): string {
+  return `سفارش تازه — ${order.customerName} — ${formatToman(order.totalToman)}`;
+}
+
 export class DisabledMailProvider implements MailProvider {
   readonly name = 'disabled';
   readonly enabled = false;
+
+  async sendEmail(email: OutgoingEmail): Promise<void> {
+    // Honest no-op, same as below: never pretend an email was sent.
+    console.log(
+      `[mail:disabled] Email to ${email.to} ("${email.subject}") not sent — mail is not configured yet.`,
+    );
+  }
 
   async sendOrderNotification(order: OrderNotification): Promise<void> {
     // Honest no-op: the order flow must never depend on mail, and a
@@ -156,6 +175,13 @@ export class SmtpMailProvider implements MailProvider {
       deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
+  async sendEmail(email: OutgoingEmail): Promise<void> {
+    await this.sendWithRetry(
+      { from: this.from, to: email.to, subject: email.subject, text: email.text },
+      `email to ${email.to}`,
+    );
+  }
+
   async sendOrderNotification(order: OrderNotification): Promise<void> {
     const message = {
       from: this.from,
@@ -163,6 +189,13 @@ export class SmtpMailProvider implements MailProvider {
       subject: `سفارش تازه — ${order.customerName} — ${formatToman(order.totalToman)}`,
       text: buildOrderEmailText(order),
     };
+    await this.sendWithRetry(message, `order ${order.orderId} notification`);
+  }
+
+  private async sendWithRetry(
+    message: { from: string; to: string; subject: string; text: string },
+    label: string,
+  ): Promise<void> {
     // Retry transient failures (e.g. a momentary DNS timeout, seen live on
     // 2026-12-26): one blip must not lose the order email forever. Still
     // fire-and-forget from the order path; final failure is logged loudly
@@ -181,7 +214,7 @@ export class SmtpMailProvider implements MailProvider {
         lastError = error;
         if (attempt < MAIL_MAX_ATTEMPTS) {
           console.warn(
-            `[mail] Order ${order.orderId} notification attempt ${attempt}/${MAIL_MAX_ATTEMPTS} failed, retrying:`,
+            `[mail] ${label} attempt ${attempt}/${MAIL_MAX_ATTEMPTS} failed, retrying:`,
             error instanceof Error ? error.message : error,
           );
           await this.sleep(MAIL_RETRY_DELAYS_MS[attempt - 1]);
@@ -189,7 +222,7 @@ export class SmtpMailProvider implements MailProvider {
       }
     }
     console.error(
-      `[mail] Order ${order.orderId} notification FAILED after ${MAIL_MAX_ATTEMPTS} attempts — owner was NOT emailed:`,
+      `[mail] ${label} FAILED after ${MAIL_MAX_ATTEMPTS} attempts — email was NOT sent:`,
       lastError,
     );
     throw lastError;

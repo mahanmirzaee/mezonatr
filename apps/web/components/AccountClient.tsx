@@ -23,7 +23,11 @@ export default function AccountClient() {
   return (
     <div className="narrow">
       <div className="form-card">
-        <h2>حساب شما</h2>
+        <h2>
+          {session.user.name?.trim()
+            ? `خوش آمدی ${session.user.name.trim().split(' ')[0]} جان`
+            : 'خوش آمدی جان'}
+        </h2>
         {session.user.name && <p>نام: {session.user.name}</p>}
         {session.user.email && (
           <p>

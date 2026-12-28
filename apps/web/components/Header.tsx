@@ -61,7 +61,11 @@ export default function Header() {
           <Link href="/account" className="header-action">
             <span aria-hidden="true">👤</span>
             <span className="header-action-label">
-              {session ? 'حساب من' : 'ورود'}
+              {session
+                ? session.user.name?.trim()
+                  ? `خوش آمدی ${session.user.name.trim().split(' ')[0]} جان`
+                  : 'خوش آمدی جان'
+                : 'ورود'}
             </span>
           </Link>
         </div>

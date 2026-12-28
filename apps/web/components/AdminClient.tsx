@@ -79,22 +79,48 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+interface AdminOrdersPage {
+  items: AdminOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 function OrdersTab() {
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const load = useCallback(async () => {
     try {
-      setOrders(await adminFetch<AdminOrder[]>('/admin/orders'));
+      const query = new URLSearchParams({
+        page: String(page),
+        pageSize: '20',
+      });
+      if (search.trim()) query.set('search', search.trim());
+      if (statusFilter) query.set('status', statusFilter);
+      const data = await adminFetch<AdminOrdersPage>(
+        `/admin/orders?${query.toString()}`,
+      );
+      setOrders(data.items);
+      setTotal(data.total);
+      setTotalPages(data.totalPages);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در بارگذاری سفارش‌ها');
     }
-  }, []);
+  }, [page, search, statusFilter]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    const timer = setTimeout(() => void load(), search ? 350 : 0);
+    return () => clearTimeout(timer);
+  }, [load, search]);
 
   async function changeStatus(order: AdminOrder, status: OrderStatus) {
     setNotice(null);
@@ -112,13 +138,55 @@ function OrdersTab() {
     }
   }
 
-  if (error) return <p className="form-error" role="alert">{error}</p>;
-  if (!orders) return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
-  if (orders.length === 0) return <p className="empty-state">هنوز سفارشی ثبت نشده است.</p>;
+  if (!orders && !error) {
+    return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
+  }
 
   return (
     <div>
+      <div className="admin-controls">
+        <label className="field">
+          جست‌وجوی سفارش
+          <input
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="نام مشتری، موبایل، شهر یا شناسه‌ی سفارش…"
+          />
+        </label>
+        <label className="field">
+          وضعیت
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">همه‌ی وضعیت‌ها</option>
+            {(Object.keys(STATUS_LABEL) as OrderStatus[]).map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABEL[status]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       {notice && <p className="note-box" role="status">{notice}</p>}
+      {orders && orders.length === 0 && (
+        <p className="empty-state">
+          {search || statusFilter
+            ? 'سفارشی با این جست‌وجو پیدا نشد.'
+            : 'هنوز سفارشی ثبت نشده است.'}
+        </p>
+      )}
       <div className="admin-table-wrap">
         <table className="admin-table">
           <thead>
@@ -131,7 +199,7 @@ function OrdersTab() {
             </tr>
           </thead>
           <tbody>
-            {orders.map((order) => (
+            {(orders ?? []).map((order) => (
               <tr key={order.id}>
                 <td>
                   {new Date(order.createdAt).toLocaleDateString('fa-IR')}
@@ -173,6 +241,28 @@ function OrdersTab() {
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="admin-pagination">
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          disabled={page <= 1}
+          onClick={() => setPage((current) => Math.max(1, current - 1))}
+        >
+          صفحه‌ی قبل
+        </button>
+        <span>
+          صفحه‌ی {formatNumber(page)} از {formatNumber(totalPages)} ·{' '}
+          {formatNumber(total)} سفارش
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          disabled={page >= totalPages}
+          onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+        >
+          صفحه‌ی بعد
+        </button>
       </div>
     </div>
   );
@@ -284,9 +374,8 @@ function ProductsTab() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/products`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('خطا در بارگذاری محصولات');
-      setProducts((await res.json()) as Product[]);
+      // Admin endpoint: exact stock lives here, not on the public API.
+      setProducts(await adminFetch<Product[]>('/admin/products'));
     } catch {
       setError('ارتباط با سرور محصولات برقرار نشد.');
     }
@@ -331,7 +420,7 @@ function ProductsTab() {
                     variantId={variant.id}
                     volumeMl={variant.volumeMl}
                     priceToman={variant.priceToman}
-                    stock={variant.stock}
+                    stock={variant.stock ?? 0}
                     onSaved={() => void load()}
                   />
                 )),

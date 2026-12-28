@@ -42,8 +42,12 @@ export default async function HomePage() {
   const all = catalog.products;
   const inSection = (product: Product, gender: Product['gender']) =>
     product.gender === gender || product.gender === 'UNISEX';
-  const byNewest = [...all].sort((a, b) =>
-    (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+  // «تازه‌ترین‌ها» follows the explicit catalog order (newOrder),
+  // never seed creation timestamps.
+  const byNewest = [...all].sort(
+    (a, b) =>
+      (a.newOrder ?? Number.MAX_SAFE_INTEGER) -
+      (b.newOrder ?? Number.MAX_SAFE_INTEGER),
   );
   const bestsellers = { ok: catalog.ok, products: all.filter((p) => p.isBestseller) };
   const newest = { ok: catalog.ok, products: byNewest.filter((p) => p.isNew) };

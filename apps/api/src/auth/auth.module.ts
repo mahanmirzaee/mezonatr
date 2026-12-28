@@ -4,6 +4,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AdminGuard, JwtAuthGuard } from './jwt-auth.guard';
 import { SMS_PROVIDER, createSmsProvider } from './sms/sms-provider';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 export const DEV_JWT_SECRET = 'change-me-local-dev-only';
 
@@ -33,6 +34,7 @@ export const JWT_EXPIRES_IN_SECONDS = Number(
 
 @Module({
   imports: [
+    NotificationsModule,
     JwtModule.register({
       secret: resolveJwtSecret(),
       signOptions: {

@@ -48,6 +48,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   orders       Order[]
+  passwordResetCodes PasswordResetCode[]
 }
 
 model OtpCode {
@@ -89,6 +90,10 @@ model Product {
   isActive       Boolean          @default(true)
   isBestseller   Boolean          @default(false)
   isNew          Boolean          @default(false)
+  // Explicit display order inside the «تازه‌ترین‌ها» row (1 = first).
+  // Null for models that are not in the newest row. Set from catalog-data
+  // by the seed so the row never depends on seed creation timestamps.
+  newOrder       Int?             @unique
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   variants       ProductVariant[]
@@ -133,6 +138,7 @@ model Order {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   items         OrderItem[]
+  emailOutbox   EmailOutbox?
 }
 
 model OrderItem {
@@ -152,4 +158,54 @@ model DiscountCode {
   isActive  Boolean   @default(true)
   expiresAt DateTime?
   createdAt DateTime  @default(now())
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+/**
+ * Persist-then-send record for the owner order-notification email.
+ * Written in the SAME transaction as the order, so a server restart
+ * mid-send can never lose the notification: on startup, rows still
+ * PENDING (or stuck SENDING) are retried. The recipient is resolved
+ * from ORDER_NOTIFY_EMAIL at send time, so configuring mail later
+ * also delivers notifications queued while mail was disabled.
+ */
+model EmailOutbox {
+  id            String            @id @default(cuid())
+  orderId       String            @unique
+  order         Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  subject       String
+  text          String
+  status        EmailOutboxStatus @default(PENDING)
+  attempts      Int               @default(0)
+  lastError     String?
+  nextAttemptAt DateTime          @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, nextAttemptAt])
+}
+
+/**
+ * Password-reset code sent to the user's email. Only an HMAC of the
+ * code is stored (same approach as OtpCode); short expiry, attempt cap.
+ */
+model PasswordResetCode {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
 }

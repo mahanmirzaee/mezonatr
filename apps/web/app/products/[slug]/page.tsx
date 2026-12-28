@@ -82,7 +82,7 @@ export default async function ProductPage({
       priceCurrency: 'IRR',
       price: pricedVariant.priceToman * 10,
       availability:
-        pricedVariant.stock > 0
+        pricedVariant.inStock
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
     };
