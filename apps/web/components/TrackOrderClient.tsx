@@ -35,7 +35,6 @@ function stageIndexFor(status: OrderStatus): number {
 
 export default function TrackOrderClient() {
   const [orderNumber, setOrderNumber] = useState('');
-  const [email, setEmail] = useState('');
   const [trackingCode, setTrackingCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +51,6 @@ export default function TrackOrderClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderNumber: orderNumber.trim(),
-          email: email.trim(),
           trackingCode: trackingCode.trim(),
         }),
       });
@@ -80,8 +78,8 @@ export default function TrackOrderClient() {
   return (
     <div className="narrow">
       <p className="page-intro">
-        شماره‌ی سفارش و کد رهگیری را هنگام ثبت سفارش دریافت کرده‌اید؛ هر
-        سه مورد را وارد کنید تا وضعیت سفارش را ببینید.
+        شماره‌ی سفارش و کد رهگیری را هنگام ثبت سفارش دریافت کرده‌اید؛
+        هر دو را وارد کنید تا وضعیت سفارش را ببینید.
       </p>
       <form className="form-card" onSubmit={onSubmit}>
         <label className="field">
@@ -93,19 +91,6 @@ export default function TrackOrderClient() {
             value={orderNumber}
             onChange={(event) => setOrderNumber(event.target.value)}
             placeholder="MZ-123456"
-          />
-        </label>
-        <label className="field">
-          ایمیل
-          <input
-            type="email"
-            dir="ltr"
-            required
-            maxLength={120}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            placeholder="name@example.com"
           />
         </label>
         <label className="field">

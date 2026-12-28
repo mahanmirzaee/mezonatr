@@ -62,18 +62,16 @@ export class CreateOrderDto {
 }
 
 /**
- * Order-tracking lookup: all three fields must match the same order.
- * Validation only checks shape; OrdersService.track answers one
- * generic 404 for every mismatch.
+ * Order-tracking lookup: order number and tracking code must match
+ * the same order (owner decision 2026-12-28: two fields are enough —
+ * the 12-character tracking code is the unguessable secret and the
+ * endpoint is throttled). Validation only checks shape;
+ * OrdersService.track answers one generic 404 for every mismatch.
  */
 export class TrackOrderDto {
   @IsString()
   @MaxLength(20)
   orderNumber!: string;
-
-  @IsEmail()
-  @MaxLength(120)
-  email!: string;
 
   @IsString()
   @MaxLength(40)

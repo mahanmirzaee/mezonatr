@@ -212,15 +212,15 @@ export class OrdersService {
   }
 
   /**
-   * Public order tracking. All three credentials must match the SAME
-   * order — the number alone is short and guessable, the tracking code
-   * alone could leak, and the email alone proves nothing. Any mismatch
-   * gets one generic 404 so the answer never reveals which field was
-   * wrong or whether the order exists at all.
+   * Public order tracking. The order number and the tracking code
+   * must match the SAME order — the number alone is short and
+   * guessable, so the 12-character tracking code acts as the secret
+   * (owner decision 2026-12-28: two fields; endpoint throttled to
+   * 10/hour/IP). Any mismatch gets one generic 404 so the answer
+   * never reveals which field was wrong or whether the order exists.
    */
   async track(dto: TrackOrderDto) {
     const orderNumber = dto.orderNumber.trim().toUpperCase();
-    const email = dto.email.trim().toLowerCase();
     const trackingCode = dto.trackingCode.trim().toUpperCase();
     const order = await this.prisma.order.findUnique({
       where: { orderNumber },
@@ -228,11 +228,7 @@ export class OrdersService {
         items: { include: { variant: { include: { product: true } } } },
       },
     });
-    if (
-      !order ||
-      order.trackingCode.toUpperCase() !== trackingCode ||
-      (order.customerEmail ?? '').toLowerCase() !== email
-    ) {
+    if (!order || order.trackingCode.toUpperCase() !== trackingCode) {
       throw new NotFoundException(TRACK_ORDER_NOT_FOUND_MESSAGE);
     }
     return {
