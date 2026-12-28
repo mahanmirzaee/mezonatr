@@ -64,21 +64,32 @@ export default async function HomePage() {
     <>
       <section className="hero">
         <span className="hero-halo" aria-hidden="true" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="hero-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={230} height={253} />
-        <p className="hero-kicker">کالکشن +۱۰۰ عطر و ادکلن</p>
-        <h1>رایحه‌ای که قبل از تو <span className="gold-word">وارد می‌شود</span></h1>
-        <p>
-          کالکشنی از +۱۰۰ رایحه‌ی منتخب مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و
-          ۱۰۰ میل؛ رایحه‌ی دلخواهتان را با رایحه‌یاب پیدا کنید.
-        </p>
-        <div className="hero-actions">
-          <Link href="/products" className="btn btn-primary btn-lg">
-            مشاهده‌ی محصولات
-          </Link>
-          <Link href="/finder" className="btn btn-ghost btn-lg">
-            رایحه‌یاب
-          </Link>
+        <div className="hero-grid">
+          <div className="hero-copy">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="hero-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={230} height={253} />
+            <p className="hero-kicker">کالکشن +۱۰۰ رایحه‌ی منتخب</p>
+            <h1>رایحه‌ای که قبل از تو <span className="gold-word">وارد می‌شود</span></h1>
+            <p>
+              کالکشنی از +۱۰۰ رایحه‌ی منتخب مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و
+              ۱۰۰ میل؛ رایحه‌ی دلخواهتان را با رایحه‌یاب پیدا کنید.
+            </p>
+            <div className="hero-actions">
+              <Link href="/products" className="btn btn-primary btn-lg">
+                مشاهده‌ی محصولات
+              </Link>
+              <Link href="/finder" className="btn btn-ghost btn-lg">
+                رایحه‌یاب
+              </Link>
+            </div>
+          </div>
+          <div className="hero-visual">
+            <div className="hero-arch">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/products/creed-aventus/main.jpg" alt="کرید اونتوس" width={900} height={1200} />
+            </div>
+            <span className="hero-product-label latin-display">Creed Aventus</span>
+          </div>
         </div>
       </section>
 
