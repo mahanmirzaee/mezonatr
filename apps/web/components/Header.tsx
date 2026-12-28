@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { formatNumber } from '@/lib/api';
 import { useStore } from '@/lib/store';
 
@@ -10,6 +10,13 @@ export default function Header() {
   const router = useRouter();
   const { cartCount, wishlist, compare, session } = useStore();
   const [term, setTerm] = useState('');
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -18,10 +25,16 @@ export default function Header() {
   }
 
   return (
-    <header className="site-header">
+    <header className={compact ? 'site-header compact' : 'site-header'}>
+      <p className="topbar">ارسال رایگان و پرداخت هنگام تحویل در تهران · با خرید دو عطر، اتومایزر هدیه بگیرید</p>
       <div className="header-top">
-        <Link href="/" className="logo" aria-label="مزون عطر، صفحه‌ی اصلی">
-          مزون عطر
+        <Link href="/" className="brand" aria-label="مزون عطر، صفحه‌ی اصلی">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-mark" src="/brand/logo-mark.png" alt="" width={84} height={68} />
+          <span className="brand-text">
+            <span className="logo">مزون عطر</span>
+            <span className="brand-latin latin-display">MAISON DE PARFUM</span>
+          </span>
         </Link>
         <form className="header-search" onSubmit={onSearch} role="search">
           <label className="sr-only" htmlFor="header-search-input">

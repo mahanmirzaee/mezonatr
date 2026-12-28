@@ -63,11 +63,14 @@ export default async function HomePage() {
   return (
     <>
       <section className="hero">
-        <p className="hero-kicker">کالکشن عطر و ادکلن</p>
-        <h1>مزون عطر</h1>
+        <span className="hero-halo" aria-hidden="true" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="hero-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={230} height={253} />
+        <p className="hero-kicker">کالکشن +۱۰۰ عطر و ادکلن</p>
+        <h1>رایحه‌ای که قبل از تو <span className="gold-word">وارد می‌شود</span></h1>
         <p>
-          عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل؛ رایحه‌ی
-          دلخواهتان را با رایحه‌یاب پیدا کنید.
+          کالکشنی از +۱۰۰ رایحه‌ی منتخب مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و
+          ۱۰۰ میل؛ رایحه‌ی دلخواهتان را با رایحه‌یاب پیدا کنید.
         </p>
         <div className="hero-actions">
           <Link href="/products" className="btn btn-primary btn-lg">
@@ -79,18 +82,39 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="brand-marquee" aria-hidden="true">
+        <div className="brand-marquee-track latin-display">
+          {Array.from({ length: 2 }).map((_, copy) => (
+            <span key={copy}>
+              CREED · DIOR · AMOUAGE · TOM FORD · CHANEL · YVES SAINT LAURENT ·
+              PARFUMS DE MARLY · NISHANE · CASAMORATI · LOUIS VUITTON ·{' '}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <section className="benefits reveal" aria-label="مزیت‌های خرید">
+        <div><strong>ارسال رایگان تهران</strong><small>پرداخت هنگام تحویل</small></div>
+        <div><strong>اتومایزر هدیه</strong><small>با خرید دو عطر یا بیشتر</small></div>
+        <div><strong>دو حجم ۵۰ و ۱۰۰ میل</strong><small>برای هر مدل از کاتالوگ</small></div>
+        <div><strong>پشتیبانی پاسخ‌گو</strong><small>واتس‌اپ، تلگرام و تماس</small></div>
+      </section>
+
       <section className="categories" aria-label="دسته‌بندی‌ها">
         <Link href="/products?gender=MEN" className="category-card">
+          <span className="category-en latin-display">FOR HIM</span>
           عطر مردانه
-          <small>رایحه‌های گرم، چوبی و تازه</small>
+          <small>رایحه‌های گرم، چوبی و تازه{men.products.length > 0 ? ` · ${men.products.length.toLocaleString('fa-IR')} مدل` : ''}</small>
         </Link>
         <Link href="/products?gender=WOMEN" className="category-card">
+          <span className="category-en latin-display">FOR HER</span>
           عطر زنانه
-          <small>رایحه‌های گلی، شیرین و لطیف</small>
+          <small>رایحه‌های گلی، شیرین و لطیف{women.products.length > 0 ? ` · ${women.products.length.toLocaleString('fa-IR')} مدل` : ''}</small>
         </Link>
         <Link href="/products?gender=UNISEX" className="category-card">
+          <span className="category-en latin-display">UNISEX</span>
           عطر یونیسکس
-          <small>برای همه‌ی سلیقه‌ها</small>
+          <small>برای همه‌ی سلیقه‌ها{unisex.products.length > 0 ? ` · ${unisex.products.length.toLocaleString('fa-IR')} مدل` : ''}</small>
         </Link>
       </section>
 

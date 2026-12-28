@@ -11,37 +11,40 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const srcDir = path.join(root, 'assets', 'product-images');
-const outDir = path.join(root, 'apps', 'web', 'public', 'products');
+const jobs = [
+  { src: path.join(root, 'assets', 'product-images'), out: path.join(root, 'apps', 'web', 'public', 'products'), ext: '.jpg.b64' },
+  // Brand logo + favicon (owner's artwork), same text-only transport.
+  { src: path.join(root, 'assets', 'brand'), out: path.join(root, 'apps', 'web', 'public', 'brand'), ext: '.png.b64' },
+];
 
-async function walk(dir) {
+async function walk(dir, ext) {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...(await walk(full)));
-    else if (entry.name.endsWith('.jpg.b64')) files.push(full);
+    if (entry.isDirectory()) files.push(...(await walk(full, ext)));
+    else if (entry.name.endsWith(ext)) files.push(full);
   }
   return files;
 }
 
-if (!existsSync(srcDir)) {
-  console.log('product-images: no encoded assets found, skipping');
-  process.exit(0);
-}
-
-const files = await walk(srcDir);
+let total = 0;
 let written = 0;
-for (const file of files) {
-  const rel = path.relative(srcDir, file).replace(/\.b64$/, '');
-  const target = path.join(outDir, rel);
-  const decoded = Buffer.from(await readFile(file, 'utf8'), 'base64');
-  if (existsSync(target)) {
-    const current = await readFile(target);
-    if (current.equals(decoded)) continue;
+for (const job of jobs) {
+  if (!existsSync(job.src)) continue;
+  const files = await walk(job.src, job.ext);
+  total += files.length;
+  for (const file of files) {
+    const rel = path.relative(job.src, file).replace(/\.b64$/, '');
+    const target = path.join(job.out, rel);
+    const decoded = Buffer.from(await readFile(file, 'utf8'), 'base64');
+    if (existsSync(target)) {
+      const current = await readFile(target);
+      if (current.equals(decoded)) continue;
+    }
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, decoded);
+    written += 1;
   }
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, decoded);
-  written += 1;
 }
-console.log(`product-images: ${files.length} photos ready (${written} written)`);
+console.log(`brand+product assets: ${total} files ready (${written} written)`);

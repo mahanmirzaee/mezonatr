@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   },
   description:
     'فروشگاه مزون عطر؛ عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل، با ارسال در تهران و شهرستان‌ها و اتومایزر هدیه برای خرید دو عطر.',
+  icons: {
+    icon: '/brand/favicon.png',
+    apple: '/brand/apple-touch-icon.png',
+  },
   openGraph: {
     title: 'مزون عطر',
     description: 'عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل.',
@@ -38,7 +42,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <footer className="site-footer">
             <div className="footer-grid">
               <div>
-                <p className="logo">مزون عطر</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="footer-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={190} height={209} />
                 <p>
                   عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل،
                   با خرید دو عطر یک اتومایزر هدیه بگیرید.

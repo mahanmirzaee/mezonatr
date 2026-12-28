@@ -142,8 +142,20 @@ function OrdersTab() {
     return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
   }
 
+  const pendingCount = (orders ?? []).filter(
+    (o) => o.status === 'PENDING' || o.status === 'AWAITING_CARD_PAYMENT',
+  ).length;
+  const pageSales = (orders ?? [])
+    .filter((o) => o.status !== 'CANCELLED')
+    .reduce((sum, o) => sum + o.totalToman, 0);
+
   return (
     <div>
+      <div className="admin-stats">
+        <div className="admin-stat"><small>همه‌ی سفارش‌ها</small><strong>{formatNumber(total)}</strong></div>
+        <div className="admin-stat"><small>در انتظار در این صفحه</small><strong>{formatNumber(pendingCount)}</strong></div>
+        <div className="admin-stat"><small>فروش این صفحه</small><strong>{formatPrice(pageSales)}</strong></div>
+      </div>
       <div className="admin-controls">
         <label className="field">
           جست‌وجوی سفارش
@@ -223,7 +235,9 @@ function OrdersTab() {
                 </td>
                 <td>{formatPrice(order.totalToman)}</td>
                 <td>
+                  <span className={`status-pill status-${order.status.toLowerCase()}`}>{STATUS_LABEL[order.status]}</span>
                   <select
+                    className="status-select"
                     value={order.status}
                     onChange={(event) =>
                       void changeStatus(order, event.target.value as OrderStatus)
@@ -456,7 +470,15 @@ export default function AdminClient() {
   }
 
   return (
-    <div>
+    <div className="admin-shell">
+      <div className="admin-brand">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-mark.png" alt="" width={64} height={52} />
+        <div>
+          <strong>پنل مدیریت مزون عطر</strong>
+          <small className="latin-display">MAISON DE PARFUM</small>
+        </div>
+      </div>
       <div className="tabs" role="tablist" aria-label="بخش‌های مدیریت">
         <button
           type="button"
