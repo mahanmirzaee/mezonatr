@@ -50,14 +50,14 @@ export default function Header() {
           <button type="submit">جست‌وجو</button>
         </form>
         <div className="header-actions">
-          <Link href="/wishlist" className="header-action" aria-label="علاقه‌مندی‌ها">
+          <Link href="/wishlist" className="header-action header-action-secondary" aria-label="علاقه‌مندی‌ها">
             <span aria-hidden="true">♡</span>
             <span className="header-action-label">علاقه‌مندی‌ها</span>
             {wishlist.length > 0 && (
               <span className="count-badge">{formatNumber(wishlist.length)}</span>
             )}
           </Link>
-          <Link href="/compare" className="header-action" aria-label="مقایسه">
+          <Link href="/compare" className="header-action header-action-secondary" aria-label="مقایسه">
             <span aria-hidden="true">⇄</span>
             <span className="header-action-label">مقایسه</span>
             {compare.length > 0 && (
