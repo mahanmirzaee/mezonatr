@@ -20,6 +20,9 @@ import {
 } from 'react';
 import { API_URL, type Product } from './api';
 
+/** Pack chosen on the product page; a cart line is variant + pack. */
+export type PackType = 'REGULAR' | 'GIFT';
+
 export interface CartItem {
   variantId: string;
   slug: string;
@@ -29,6 +32,7 @@ export interface CartItem {
   priceToman: number;
   imageUrl: string | null;
   quantity: number;
+  packType: PackType;
 }
 
 export interface AuthUser {
@@ -47,9 +51,14 @@ interface Store {
   cart: CartItem[];
   cartCount: number;
   cartSubtotal: number;
-  addToCart: (product: Product, variantId: string, quantity?: number) => boolean;
-  setQuantity: (variantId: string, quantity: number) => void;
-  removeFromCart: (variantId: string) => void;
+  addToCart: (
+    product: Product,
+    variantId: string,
+    quantity?: number,
+    packType?: PackType,
+  ) => boolean;
+  setQuantity: (variantId: string, packType: PackType, quantity: number) => void;
+  removeFromCart: (variantId: string, packType: PackType) => void;
   clearCart: () => void;
   wishlist: Product[];
   toggleWishlist: (product: Product) => void;
@@ -140,7 +149,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setCart(read<CartItem[]>(KEYS.cart, []));
+    // Carts saved before per-item packs have no packType: they were all
+    // packed regular, so normalize them to REGULAR lines on load.
+    setCart(
+      read<CartItem[]>(KEYS.cart, []).map((item) => ({
+        ...item,
+        packType: item.packType ?? 'REGULAR',
+      })),
+    );
     setWishlist(read<Product[]>(KEYS.wishlist, []));
     setCompare(read<Product[]>(KEYS.compare, []));
     let cancelled = false;
@@ -160,18 +176,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (ready) write(KEYS.compare, compare); }, [compare, ready]);
 
   const addToCart = useCallback(
-    (product: Product, variantId: string, quantity = 1): boolean => {
+    (
+      product: Product,
+      variantId: string,
+      quantity = 1,
+      packType: PackType = 'REGULAR',
+    ): boolean => {
       const variant = product.variants.find((v) => v.id === variantId);
       // Unpriced («قیمت به‌زودی») or out-of-stock variants never enter the cart.
       // Quantity caps at the per-line order limit (20); exact stock is
       // internal and re-checked by the server at checkout.
       if (!variant || variant.priceToman === null || !variant.inStock) return false;
       const priceToman = variant.priceToman;
+      // A line is variant + pack: the same variant in the other pack is
+      // a separate line, never merged into this one.
+      const sameLine = (item: CartItem) =>
+        item.variantId === variantId && item.packType === packType;
       setCart((prev) => {
-        const existing = prev.find((item) => item.variantId === variantId);
+        const existing = prev.find(sameLine);
         if (existing) {
           return prev.map((item) =>
-            item.variantId === variantId
+            sameLine(item)
               ? { ...item, quantity: Math.min(item.quantity + quantity, 20) }
               : item,
           );
@@ -188,6 +213,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             // One photo per product: cart always shows the main shot.
             imageUrl: product.imageUrl,
             quantity: Math.min(quantity, 20),
+            packType,
           },
         ];
       });
@@ -196,20 +222,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setQuantity = useCallback((variantId: string, quantity: number) => {
-    setCart((prev) =>
-      quantity <= 0
-        ? prev.filter((item) => item.variantId !== variantId)
-        : prev.map((item) =>
-            item.variantId === variantId
-              ? { ...item, quantity: Math.min(quantity, 20) }
-              : item,
-          ),
-    );
-  }, []);
+  const setQuantity = useCallback(
+    (variantId: string, packType: PackType, quantity: number) => {
+      const sameLine = (item: CartItem) =>
+        item.variantId === variantId && item.packType === packType;
+      setCart((prev) =>
+        quantity <= 0
+          ? prev.filter((item) => !sameLine(item))
+          : prev.map((item) =>
+              sameLine(item)
+                ? { ...item, quantity: Math.min(quantity, 20) }
+                : item,
+            ),
+      );
+    },
+    [],
+  );
 
-  const removeFromCart = useCallback((variantId: string) => {
-    setCart((prev) => prev.filter((item) => item.variantId !== variantId));
+  const removeFromCart = useCallback((variantId: string, packType: PackType) => {
+    setCart((prev) =>
+      prev.filter(
+        (item) => !(item.variantId === variantId && item.packType === packType),
+      ),
+    );
   }, []);
 
   const clearCart = useCallback(() => setCart([]), []);

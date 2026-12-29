@@ -52,13 +52,18 @@ export class OrdersService {
   }
 
   /**
-   * Normalize the gift-pack fields of a checkout. A non-gift order stores
-   * no gift data at all. A gift order MUST name its recipient completely
-   * (the recipient is the shipping destination); the phone shape is also
-   * re-checked here because the service is the last line of defense when
-   * the DTO pipe is bypassed.
+   * Normalize the gift-pack fields of a checkout. `isGift` is DERIVED by
+   * the caller from the items' pack types (any GIFT line makes the
+   * order a gift) — a client-sent flag is never trusted. A non-gift
+   * order stores no gift data at all. A gift order MUST name its
+   * recipient completely (the recipient is the shipping destination);
+   * the phone shape is also re-checked here because the service is the
+   * last line of defense when the DTO pipe is bypassed.
    */
-  private giftFieldsFor(dto: CreateOrderDto): {
+  private giftFieldsFor(
+    dto: CreateOrderDto,
+    isGift: boolean,
+  ): {
     isGift: boolean;
     giftRecipientName: string | null;
     giftRecipientPhone: string | null;
@@ -67,7 +72,7 @@ export class OrdersService {
     giftMessage: string | null;
     giftShowSenderName: boolean;
   } {
-    if (!dto.isGift) {
+    if (!isGift) {
       return {
         isGift: false,
         giftRecipientName: null,
@@ -113,20 +118,33 @@ export class OrdersService {
    * gets a clear out-of-stock error and the whole order rolls back.
    */
   async create(dto: CreateOrderDto, userId?: string) {
-    // Merge duplicate lines for the same variant so stock is checked and
-    // decremented against the TOTAL quantity, not line by line.
+    // Merge duplicate lines for the same variant AND pack so stock is
+    // checked and decremented against the TOTAL quantity, not line by
+    // line. The same variant in two different packs stays two lines —
+    // a cart line is variant + pack.
+    type PackType = 'REGULAR' | 'GIFT';
+    const quantityByLine = new Map<
+      string,
+      { variantId: string; packType: PackType; quantity: number }
+    >();
     const quantityByVariant = new Map<string, number>();
     for (const item of dto.items) {
+      const packType: PackType = item.packType ?? 'REGULAR';
+      const key = `${item.variantId}|${packType}`;
+      const existing = quantityByLine.get(key);
+      quantityByLine.set(key, {
+        variantId: item.variantId,
+        packType,
+        quantity: (existing?.quantity ?? 0) + item.quantity,
+      });
       quantityByVariant.set(
         item.variantId,
         (quantityByVariant.get(item.variantId) ?? 0) + item.quantity,
       );
     }
-    const mergedItems = [...quantityByVariant.entries()].map(
-      ([variantId, quantity]) => ({ variantId, quantity }),
-    );
+    const mergedItems = [...quantityByLine.values()];
 
-    const variantIds = mergedItems.map((item) => item.variantId);
+    const variantIds = [...quantityByVariant.keys()];
     const variants = await this.prisma.productVariant.findMany({
       where: { id: { in: variantIds } },
       include: { product: true },
@@ -144,10 +162,18 @@ export class OrdersService {
           `قیمت «${variant.product.nameFa}» هنوز مشخص نشده و قابل سفارش نیست`,
         );
       }
-      if (variant.stock < item.quantity) {
+      // Stock must cover the variant's TOTAL across packs, not just
+      // this line; the conditional in-transaction decrement re-checks
+      // per line, so two pack lines can never oversell together.
+      if (variant.stock < (quantityByVariant.get(item.variantId) ?? 0)) {
         throw new BadRequestException(`موجودی «${variant.product.nameFa}» کافی نیست`);
       }
-      return { variant, quantity: item.quantity, unitPriceToman: variant.priceToman };
+      return {
+        variant,
+        quantity: item.quantity,
+        unitPriceToman: variant.priceToman,
+        packType: item.packType,
+      };
     });
 
     let discountPercent = 0;
@@ -164,7 +190,11 @@ export class OrdersService {
     const totals = calculateTotals(lines, discountPercent);
     const paymentMethod = paymentMethodForCity(dto.city);
     const customerEmail = await this.resolveCustomerEmail(dto, userId);
-    const gift = this.giftFieldsFor(dto);
+    // The order is a gift iff at least one line carries the gift pack.
+    const gift = this.giftFieldsFor(
+      dto,
+      lines.some((line) => line.packType === 'GIFT'),
+    );
 
     // The order number is short and human-friendly, so two checkouts can
     // draw the same one. The unique constraint turns that into a P2002
@@ -218,6 +248,7 @@ export class OrdersService {
                   variantId: line.variant.id,
                   quantity: line.quantity,
                   unitPriceToman: line.unitPriceToman,
+                  packType: line.packType,
                 })),
               },
             },
@@ -248,6 +279,7 @@ export class OrdersService {
                 volumeMl: line.variant.volumeMl,
                 quantity: line.quantity,
                 unitPriceToman: line.unitPriceToman,
+                packType: line.packType,
               })),
             }),
           });

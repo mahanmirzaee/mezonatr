@@ -1480,6 +1480,47 @@ main {
 .remember-me small { flex-basis: 100%; color: var(--muted); font-weight: 400; }
 .auth-scene .remember-me small { color: rgba(243, 229, 195, 0.75); }
 
+/* ---------- per-item pack choice (product page, cart, admin) ---------- */
+.pack-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  margin: 1rem 0 0.4rem;
+}
+.pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: start;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.pack-card small { color: var(--muted); line-height: 1.7; }
+.pack-card:hover { border-color: var(--gold); }
+.pack-card.active {
+  border-color: var(--gold);
+  background: rgba(176, 138, 60, 0.08);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.pack-hint { color: var(--gold-dark); font-size: 0.9rem; margin: 0.2rem 0 0.6rem; }
+.pack-badge {
+  display: inline-block;
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(90, 90, 90, 0.1);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pack-badge-gift { background: var(--gold-soft); color: var(--gold-dark); }
+.gift-pack-title { font-weight: 800; margin: 0; }
+
 /* ---------- gift pack (checkout + admin) ---------- */
 .gift-pack-box {
   display: flex;

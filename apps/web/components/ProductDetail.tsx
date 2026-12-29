@@ -9,13 +9,16 @@ import {
   stockLabel,
   type Product,
 } from '@/lib/api';
-import { useStore } from '@/lib/store';
+import { useStore, type PackType } from '@/lib/store';
 
 export default function ProductDetail({ product }: { product: Product }) {
   const { addToCart, toggleWishlist, inWishlist, toggleCompare, inCompare } =
     useStore();
   const sorted = [...product.variants].sort((a, b) => a.volumeMl - b.volumeMl);
   const [volume, setVolume] = useState<number | null>(sorted[0]?.volumeMl ?? null);
+  // Pack is a deliberate choice: nothing is pre-selected, and the buy
+  // button stays disabled until the customer picks one of the two.
+  const [pack, setPack] = useState<PackType | null>(null);
   // One photo per product (user decision 2026-12-26): always the main shot,
   // never switched by volume or thumbnails.
   const photo = product.imageUrl;
@@ -42,9 +45,14 @@ export default function ProductDetail({ product }: { product: Product }) {
     setAdded(false);
   }
 
+  function pickPack(packType: PackType) {
+    setPack(packType);
+    setAdded(false);
+  }
+
   function onAdd() {
-    if (!selected) return;
-    if (addToCart(product, selected.id, quantity)) setAdded(true);
+    if (!selected || !pack) return;
+    if (addToCart(product, selected.id, quantity, pack)) setAdded(true);
   }
 
   const travellerInDescription = product.description?.includes('مسافری');
@@ -105,6 +113,32 @@ export default function ProductDetail({ product }: { product: Product }) {
           {formatPrice(selected?.priceToman ?? null)}
         </p>
 
+        <div className="pack-row" role="radiogroup" aria-label="انتخاب نوع پک">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={pack === 'REGULAR'}
+            className={pack === 'REGULAR' ? 'pack-card active' : 'pack-card'}
+            onClick={() => pickPack('REGULAR')}
+          >
+            <strong>پک معمولی</strong>
+            <small>بسته‌بندی عادی فروشگاه، ارسال برای خودتان</small>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={pack === 'GIFT'}
+            className={pack === 'GIFT' ? 'pack-card active' : 'pack-card'}
+            onClick={() => pickPack('GIFT')}
+          >
+            <strong>🎁 پک کادویی</strong>
+            <small>بسته‌بندی هدیه، بدون فاکتور و قیمت — رایگان</small>
+          </button>
+        </div>
+        {pack === null && priced && inStock && (
+          <p className="pack-hint">اول نوع پک را انتخاب کنید</p>
+        )}
+
         <div className="detail-buy">
           <div className="qty" aria-label="تعداد">
             <button
@@ -129,7 +163,7 @@ export default function ProductDetail({ product }: { product: Product }) {
             type="button"
             className="btn btn-primary btn-grow"
             onClick={onAdd}
-            disabled={!priced || !inStock}
+            disabled={!priced || !inStock || pack === null}
           >
             {!priced
               ? 'قیمت به‌زودی'

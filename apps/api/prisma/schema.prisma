@@ -166,6 +166,15 @@ model OrderItem {
   variant        ProductVariant @relation(fields: [variantId], references: [id])
   quantity       Int
   unitPriceToman Int
+  // Pack chosen per item on the product page: the same variant can
+  // appear twice in one order, once per pack. The order-level gift
+  // flag (Order.isGift) is DERIVED from these at checkout.
+  packType       PackType       @default(REGULAR)
+}
+
+enum PackType {
+  REGULAR
+  GIFT
 }
 
 model DiscountCode {

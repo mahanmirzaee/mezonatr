@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -24,6 +25,14 @@ export class OrderItemDto {
   // Per-line cap (review fix): one line may not claim an unbounded quantity.
   @Max(20)
   quantity!: number;
+
+  // Pack chosen on the product page. A cart line is variant + pack, so
+  // the same variant can be ordered once as REGULAR and once as GIFT.
+  // Absent means REGULAR (older clients). The order's gift flag is
+  // DERIVED from these values by the service, never sent directly.
+  @IsOptional()
+  @IsIn(['REGULAR', 'GIFT'])
+  packType?: 'REGULAR' | 'GIFT';
 }
 
 export class CreateOrderDto {
@@ -61,11 +70,15 @@ export class CreateOrderDto {
   @Type(() => OrderItemDto)
   items!: OrderItemDto[];
 
-  // Gift pack (free). When isGift is true, the recipient fields become
+  // Gift pack (free). Whether an order is a gift is DERIVED by the
+  // service from the items' packType — a client-sent isGift is never
+  // trusted. The field stays accepted only so a stale client that
+  // still sends it is not rejected by the whitelist pipe; it is
+  // ignored. When the derived flag is set, the recipient fields become
   // the shipping destination and are REQUIRED — that requirement is a
   // business rule, so OrdersService enforces it (like stock/discount
   // rules); the decorators here only pin the shape of each field.
-  // When isGift is false/absent, every gift field is ignored.
+  // For a non-gift order every gift field is ignored.
   @IsOptional()
   @IsBoolean()
   isGift?: boolean;

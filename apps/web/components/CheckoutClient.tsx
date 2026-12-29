@@ -23,7 +23,6 @@ export default function CheckoutClient() {
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
-  const [isGift, setIsGift] = useState(false);
   const [giftRecipientName, setGiftRecipientName] = useState('');
   const [giftRecipientPhone, setGiftRecipientPhone] = useState('');
   const [giftRecipientCity, setGiftRecipientCity] = useState('');
@@ -37,6 +36,10 @@ export default function CheckoutClient() {
   const [done, setDone] = useState<OrderResponse | null>(null);
 
   const isTehran = city.trim() === 'تهران';
+  // No manual gift toggle anymore: the pack was chosen per item on the
+  // product page, so the gift section appears exactly when the cart
+  // holds at least one gift-pack line.
+  const hasGiftItems = cart.some((item) => item.packType === 'GIFT');
 
   if (!ready) return <p className="empty-state">در حال بارگذاری…</p>;
 
@@ -116,9 +119,8 @@ export default function CheckoutClient() {
           address: address.trim(),
           ...(discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
           ...(email.trim() ? { email: email.trim() } : {}),
-          ...(isGift
+          ...(hasGiftItems
             ? {
-                isGift: true,
                 giftRecipientName: giftRecipientName.trim(),
                 giftRecipientPhone: giftRecipientPhone.trim(),
                 giftRecipientCity: giftRecipientCity.trim(),
@@ -130,6 +132,7 @@ export default function CheckoutClient() {
           items: cart.map((item) => ({
             variantId: item.variantId,
             quantity: item.quantity,
+            packType: item.packType,
           })),
         }),
       });
@@ -241,20 +244,14 @@ export default function CheckoutClient() {
               autoComplete="street-address"
             />
           </label>
-          <div className="gift-pack-box">
-            <label className="remember-me">
-              <input
-                type="checkbox"
-                checked={isGift}
-                onChange={(event) => setIsGift(event.target.checked)}
-              />
-              این سفارش هدیه است 🎁
-            </label>
-            <small>
-              با پک هدیه و بدون فاکتور و قیمت، مستقیم برای گیرنده ارسال
-              می‌شود — بدون هزینه‌ی اضافه.
-            </small>
-            {isGift && (
+          {hasGiftItems && (
+            <div className="gift-pack-box">
+              <p className="gift-pack-title">مشخصات گیرنده‌ی هدیه 🎁</p>
+              <small>
+                در سبد شما قلم‌هایی با پک کادویی هست؛ این مشخصات برای همان
+                قلم‌هاست و هدیه با پک کادویی و بدون فاکتور و قیمت، مستقیم
+                برای گیرنده ارسال می‌شود — بدون هزینه‌ی اضافه.
+              </small>
               <div className="gift-pack-fields">
                 <label className="field">
                   نام گیرنده‌ی هدیه
@@ -324,8 +321,8 @@ export default function CheckoutClient() {
                   <small>هدیه ناشناس ارسال می‌شود؛ نام شما روی کارت و بسته نمی‌آید.</small>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
           <label className="field">
             کد تخفیف (اختیاری)
             <input
@@ -347,10 +344,11 @@ export default function CheckoutClient() {
       <aside className="summary-card">
         <h2>خلاصه‌ی سفارش</h2>
         {cart.map((item) => (
-          <p key={item.variantId} className="summary-row">
+          <p key={`${item.variantId}:${item.packType}`} className="summary-row">
             <span>
               {item.nameFa} · {formatNumber(item.volumeMl)} میل ×{' '}
               {formatNumber(item.quantity)}
+              {item.packType === 'GIFT' ? ' · 🎁 پک کادویی' : ''}
             </span>
             <span>{formatPrice(item.priceToman * item.quantity)}</span>
           </p>
