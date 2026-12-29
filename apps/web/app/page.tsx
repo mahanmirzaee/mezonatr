@@ -1,9 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import { fetchProducts, type Product } from '@/lib/api';
 
 // Always render against the live catalog (prices/stock change in admin).
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 function ProductRow({
   title,
