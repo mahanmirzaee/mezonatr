@@ -104,9 +104,30 @@ function normalize(text: string): string {
   return text.replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim().toLowerCase();
 }
 
-function includesFa(haystack: string | null | undefined, needle: string): boolean {
+/** Persian-aware "contains" (normalizes Arabic ي/ك) — shared matching rule. */
+export function includesFa(haystack: string | null | undefined, needle: string): boolean {
   if (!haystack) return false;
   return normalize(haystack).includes(normalize(needle));
+}
+
+export type SeasonFa = 'بهار' | 'تابستان' | 'پاییز' | 'زمستان';
+
+/**
+ * Current season by the Iranian calendar, approximated on Gregorian
+ * dates: بهار from 21 Mar, تابستان from 22 Jun, پاییز from 23 Sep,
+ * زمستان from 22 Dec. The homepage computes it per request (the page
+ * is dynamic), so the «پیشنهاد فصل» row rotates on its own when the
+ * season turns.
+ */
+export function currentSeasonFa(now: Date): SeasonFa {
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  if (month < 3 || (month === 3 && day < 21) || (month === 12 && day >= 22)) {
+    return 'زمستان';
+  }
+  if (month < 6 || (month === 6 && day < 22)) return 'بهار';
+  if (month < 9 || (month === 9 && day < 23)) return 'تابستان';
+  return 'پاییز';
 }
 
 function minPrice(product: Product): number | null {

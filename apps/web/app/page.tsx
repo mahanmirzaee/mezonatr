@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
-import { fetchProducts, type Product } from '@/lib/api';
+import { currentSeasonFa, fetchProducts, includesFa, type Product } from '@/lib/api';
 
 // Always render against the live catalog (prices/stock change in admin).
 export const dynamic = 'force-dynamic';
@@ -55,6 +55,16 @@ export default async function HomePage() {
       (b.newOrder ?? Number.MAX_SAFE_INTEGER),
   );
   const bestsellers = { ok: catalog.ok, products: all.filter((p) => p.isBestseller) };
+  // «پیشنهاد فصل»: products whose season text names the current season
+  // (the catalog uses combos like «پاییز و زمستان»), plus the all-season
+  // («چهار فصل») models — the same matching rule as the products filter.
+  const season = currentSeasonFa(new Date());
+  const seasonal = {
+    ok: catalog.ok,
+    products: all.filter(
+      (p) => includesFa(p.season, season) || includesFa(p.season, 'چهار فصل'),
+    ),
+  };
   const newest = { ok: catalog.ok, products: byNewest.filter((p) => p.isNew) };
   const men = { ok: catalog.ok, products: all.filter((p) => inSection(p, 'MEN')) };
   const women = { ok: catalog.ok, products: all.filter((p) => inSection(p, 'WOMEN')) };
@@ -161,6 +171,11 @@ export default async function HomePage() {
         title="پرفروش‌ترین‌ها"
         href="/products?sort=bestseller"
         products={bestsellers.products}
+      />
+      <ProductRow
+        title={`پیشنهاد ${season}`}
+        href={`/products?season=${season}`}
+        products={seasonal.products}
       />
       <ProductRow title="تازه‌ترین‌ها" href="/products?sort=newest" products={newest.products} />
       <ProductRow title="عطرهای مردانه" href="/products?gender=MEN" products={men.products} />
