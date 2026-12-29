@@ -1185,6 +1185,41 @@ main {
   .admin-brand { padding: 0.8rem 1rem; }
   .admin-brand img { width: 44px; }
 }
+
+/* Slim mobile header: the sticky header used to stack the announcement
+   bar, a brand row, a full-width search row and a wrapping category nav,
+   eating a large share of a phone viewport. On small screens it becomes
+   one compact brand + search + icon row (announcement bar hidden,
+   secondary actions hidden, icon labels hidden) above a single slim,
+   horizontally scrollable category row. Height stays constant while
+   scrolling (compact still only adds a shadow), so no flicker. */
+@media (max-width: 768px) {
+  .site-header { padding: 0.45rem 1rem 0.3rem; }
+  .topbar { display: none; }
+  .header-top { flex-wrap: nowrap; gap: 0.5rem; }
+  .brand { gap: 0.45rem; }
+  .brand-mark { width: 36px; }
+  .brand .logo { font-size: 1.02rem; }
+  .brand-latin { display: none; }
+  .header-search { order: 0; flex: 1 1 auto; max-width: none; }
+  .header-search input { padding: 0.32rem 0.7rem; font-size: 0.88rem; }
+  .header-search button { padding: 0.32rem 0.6rem; font-size: 0.85rem; }
+  .header-actions { gap: 0.05rem; }
+  .header-action { padding: 0.3rem 0.42rem; font-size: 1.02rem; }
+  .header-action-label { display: none; }
+  .header-action-secondary { display: none; }
+  .header-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.2rem 1.1rem;
+    margin-top: 0.3rem;
+    padding-bottom: 0.2rem;
+    font-size: 0.92rem;
+  }
+  .header-nav::-webkit-scrollbar { display: none; }
+  .header-nav a { white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   .hero-halo, .hero-logo, .hero-visual, .brand-marquee-track, .support-button { animation: none !important; }
 }
