@@ -1041,6 +1041,29 @@ main {
   display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover;
   border-radius: 999px 999px 18px 18px;
 }
+/* Hero slider: the first slide stays in flow (the arch keeps its size, no
+   layout shift); the rest stack over it and crossfade. */
+.hero-slider { position: relative; }
+.hero-slide {
+  display: block; opacity: 0; pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+.hero-slide.is-active { opacity: 1; pointer-events: auto; }
+.hero-slide:not(:first-child) {
+  position: absolute; top: 0.7rem; right: 0.7rem; bottom: 0.7rem; left: 0.7rem;
+}
+.hero-slide:not(:first-child) img { height: 100%; }
+.hero-dots {
+  position: absolute; bottom: 1.5rem; inset-inline: 0; z-index: 2;
+  display: flex; justify-content: center; gap: 0.45rem;
+}
+.hero-dot {
+  width: 0.55rem; height: 0.55rem; padding: 0; cursor: pointer;
+  border-radius: 999px; border: 1px solid rgba(176,138,62,0.9);
+  background: rgba(10,26,20,0.45);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+.hero-dot.is-active { width: 1.4rem; background: var(--gold); }
 .hero-product-label {
   position: absolute; inset-inline-start: 50%; bottom: -1rem; transform: translateX(50%);
   background: var(--cream); color: var(--deep);

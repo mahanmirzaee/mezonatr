@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import HeroSlider, { type HeroSlide } from '@/components/HeroSlider';
 import ProductCard from '@/components/ProductCard';
 import { currentSeasonFa, fetchProducts, includesFa, type Product } from '@/lib/api';
 
@@ -75,6 +76,48 @@ export default async function HomePage() {
   const apiDown = !catalog.ok;
   const catalogEmpty = !apiDown && all.length === 0;
 
+  // Hero slider picks, from the same live catalog: the bestseller of each
+  // gender, then one bestseller per season. Bestsellers win over the rest
+  // of a category, and a product is not repeated across slides while an
+  // unused alternative exists.
+  const heroSlides: HeroSlide[] = [];
+  const usedSlugs = new Set<string>();
+  const pickHero = (candidates: Product[], label: string) => {
+    const withPhoto = candidates.filter((p) => p.imageUrl);
+    const ordered = [
+      ...withPhoto.filter((p) => p.isBestseller),
+      ...withPhoto.filter((p) => !p.isBestseller),
+    ];
+    const pick =
+      ordered.find((p) => !usedSlugs.has(p.slug)) ?? ordered[0];
+    if (!pick) return;
+    usedSlugs.add(pick.slug);
+    heroSlides.push({
+      slug: pick.slug,
+      nameFa: pick.nameFa,
+      imageUrl: pick.imageUrl as string,
+      label,
+    });
+  };
+  pickHero(
+    all.filter((p) => p.gender === 'MEN'),
+    'پرفروش‌ترین رایحه‌ی مردانه',
+  );
+  pickHero(
+    all.filter((p) => p.gender === 'WOMEN'),
+    'پرفروش‌ترین رایحه‌ی زنانه',
+  );
+  pickHero(
+    all.filter((p) => p.gender === 'UNISEX'),
+    'پرفروش‌ترین رایحه‌ی یونیسکس',
+  );
+  for (const seasonName of ['بهار', 'تابستان', 'پاییز', 'زمستان'] as const) {
+    pickHero(
+      all.filter((p) => includesFa(p.season, seasonName)),
+      `پرفروش‌ترین رایحه‌ی ${seasonName}`,
+    );
+  }
+
   return (
     <>
       <section className="hero">
@@ -99,11 +142,17 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="hero-visual">
-            <div className="hero-arch">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/products/creed-aventus/main.jpg" alt="کرید اونتوس" width={900} height={1200} />
-            </div>
-            <span className="hero-product-label">کرید اونتوس — پرفروش‌ترین رایحه‌ی مردانه</span>
+            {heroSlides.length > 0 ? (
+              <HeroSlider slides={heroSlides} />
+            ) : (
+              <>
+                <div className="hero-arch">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/products/creed-aventus/main.jpg" alt="کرید اونتوس" width={900} height={1200} />
+                </div>
+                <span className="hero-product-label">کرید اونتوس — پرفروش‌ترین رایحه‌ی مردانه</span>
+              </>
+            )}
           </div>
         </div>
       </section>
