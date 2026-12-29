@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsInt,
   IsOptional,
@@ -59,6 +60,46 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items!: OrderItemDto[];
+
+  // Gift pack (free). When isGift is true, the recipient fields become
+  // the shipping destination and are REQUIRED — that requirement is a
+  // business rule, so OrdersService enforces it (like stock/discount
+  // rules); the decorators here only pin the shape of each field.
+  // When isGift is false/absent, every gift field is ignored.
+  @IsOptional()
+  @IsBoolean()
+  isGift?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  giftRecipientName?: string;
+
+  @IsOptional()
+  @Matches(/^09\d{9}$/, { message: 'شماره موبایل گیرنده معتبر نیست' })
+  giftRecipientPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  giftRecipientCity?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  giftRecipientAddress?: string;
+
+  // Optional text written on the gift card inside the package.
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  giftMessage?: string;
+
+  // false = anonymous gift: the sender's name must not appear on the
+  // card or the parcel. Defaults to true when omitted.
+  @IsOptional()
+  @IsBoolean()
+  giftShowSenderName?: boolean;
 }
 
 /**

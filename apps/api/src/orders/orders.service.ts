@@ -52,6 +52,56 @@ export class OrdersService {
   }
 
   /**
+   * Normalize the gift-pack fields of a checkout. A non-gift order stores
+   * no gift data at all. A gift order MUST name its recipient completely
+   * (the recipient is the shipping destination); the phone shape is also
+   * re-checked here because the service is the last line of defense when
+   * the DTO pipe is bypassed.
+   */
+  private giftFieldsFor(dto: CreateOrderDto): {
+    isGift: boolean;
+    giftRecipientName: string | null;
+    giftRecipientPhone: string | null;
+    giftRecipientCity: string | null;
+    giftRecipientAddress: string | null;
+    giftMessage: string | null;
+    giftShowSenderName: boolean;
+  } {
+    if (!dto.isGift) {
+      return {
+        isGift: false,
+        giftRecipientName: null,
+        giftRecipientPhone: null,
+        giftRecipientCity: null,
+        giftRecipientAddress: null,
+        giftMessage: null,
+        giftShowSenderName: true,
+      };
+    }
+    const recipientName = dto.giftRecipientName?.trim() ?? '';
+    const recipientPhone = dto.giftRecipientPhone?.trim() ?? '';
+    const recipientCity = dto.giftRecipientCity?.trim() ?? '';
+    const recipientAddress = dto.giftRecipientAddress?.trim() ?? '';
+    if (!recipientName || !recipientCity || !recipientAddress) {
+      throw new BadRequestException(
+        'برای سفارش هدیه، نام، شهر و نشانی گیرنده لازم است',
+      );
+    }
+    if (!/^09\d{9}$/.test(recipientPhone)) {
+      throw new BadRequestException('شماره موبایل گیرنده معتبر نیست');
+    }
+    return {
+      isGift: true,
+      giftRecipientName: recipientName,
+      giftRecipientPhone: recipientPhone,
+      giftRecipientCity: recipientCity,
+      giftRecipientAddress: recipientAddress,
+      giftMessage: dto.giftMessage?.trim() || null,
+      giftShowSenderName: dto.giftShowSenderName ?? true,
+    };
+  }
+
+  /**
    * Guest and signed-in checkout share this path; userId is set when a valid
    * token was presented. Prices and stock are always read server-side.
    *
@@ -114,6 +164,7 @@ export class OrdersService {
     const totals = calculateTotals(lines, discountPercent);
     const paymentMethod = paymentMethodForCity(dto.city);
     const customerEmail = await this.resolveCustomerEmail(dto, userId);
+    const gift = this.giftFieldsFor(dto);
 
     // The order number is short and human-friendly, so two checkouts can
     // draw the same one. The unique constraint turns that into a P2002
@@ -155,6 +206,13 @@ export class OrdersService {
               orderNumber,
               trackingCode,
               customerEmail,
+              isGift: gift.isGift,
+              giftRecipientName: gift.giftRecipientName,
+              giftRecipientPhone: gift.giftRecipientPhone,
+              giftRecipientCity: gift.giftRecipientCity,
+              giftRecipientAddress: gift.giftRecipientAddress,
+              giftMessage: gift.giftMessage,
+              giftShowSenderName: gift.giftShowSenderName,
               items: {
                 create: lines.map((line) => ({
                   variantId: line.variant.id,
@@ -178,6 +236,13 @@ export class OrdersService {
               paymentMethod,
               totalToman: totals.totalToman,
               giftAtomizer: totals.giftAtomizer,
+              isGift: gift.isGift,
+              giftRecipientName: gift.giftRecipientName,
+              giftRecipientPhone: gift.giftRecipientPhone,
+              giftRecipientCity: gift.giftRecipientCity,
+              giftRecipientAddress: gift.giftRecipientAddress,
+              giftMessage: gift.giftMessage,
+              giftShowSenderName: gift.giftShowSenderName,
               lines: lines.map((line) => ({
                 nameFa: line.variant.product.nameFa,
                 volumeMl: line.variant.volumeMl,

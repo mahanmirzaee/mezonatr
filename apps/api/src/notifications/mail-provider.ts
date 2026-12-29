@@ -18,6 +18,18 @@ export interface OrderNotification {
   paymentMethod: string;
   totalToman: number;
   giftAtomizer: boolean;
+  // Gift pack (optional; absent/false for ordinary orders). When isGift
+  // is set, the recipient fields are the shipping destination and the
+  // parcel is packed without invoice/prices.
+  isGift?: boolean;
+  giftRecipientName?: string | null;
+  giftRecipientPhone?: string | null;
+  giftRecipientCity?: string | null;
+  giftRecipientAddress?: string | null;
+  giftMessage?: string | null;
+  // false = anonymous gift: the sender's name must not reach the card
+  // or the parcel (see the gift block in buildOrderEmailText).
+  giftShowSenderName?: boolean;
   lines: { nameFa: string; volumeMl: number; quantity: number; unitPriceToman: number }[];
 }
 
@@ -47,6 +59,24 @@ export function buildOrderEmailText(order: OrderNotification): string {
     (line) =>
       `- ${line.nameFa} (${line.volumeMl} میل) × ${line.quantity} — ${formatToman(line.unitPriceToman * line.quantity)}`,
   );
+  // Gift block: packing instructions for the owner. For an anonymous
+  // gift the sender is named ONLY as «ناشناس» here — the buyer's name
+  // must not be presented as the card sender, or staff could write it
+  // on the card by mistake.
+  const giftBlock = order.isGift
+    ? [
+        '',
+        '🎁 این سفارش هدیه است — پک هدیه، بدون فاکتور و قیمت',
+        `گیرنده: ${order.giftRecipientName ?? ''}`,
+        `موبایل گیرنده: ${order.giftRecipientPhone ?? ''}`,
+        `شهر گیرنده: ${order.giftRecipientCity ?? ''}`,
+        `نشانی گیرنده: ${order.giftRecipientAddress ?? ''}`,
+        order.giftMessage ? `پیام کارت هدیه: ${order.giftMessage}` : '',
+        order.giftShowSenderName === false
+          ? 'فرستنده روی کارت: ناشناس (نام خریدار روی کارت و بسته نوشته نشود)'
+          : `فرستنده روی کارت: ${order.customerName}`,
+      ]
+    : [];
   return [
     'سفارش تازه‌ای در فروشگاه مزون عطر ثبت شد.',
     '',
@@ -59,6 +89,7 @@ export function buildOrderEmailText(order: OrderNotification): string {
     'اقلام سفارش:',
     ...lines,
     order.giftAtomizer ? 'هدیه: اتومایزر' : '',
+    ...giftBlock,
     '',
     `مبلغ کل: ${formatToman(order.totalToman)}`,
     `شناسه‌ی سفارش: ${order.orderId}`,
