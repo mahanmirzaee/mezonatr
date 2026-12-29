@@ -10,6 +10,7 @@ interface OrderResponse {
   id?: string;
   totalToman?: number;
   giftAtomizer?: boolean;
+  isGift?: boolean;
   orderNumber?: string;
   trackingCode?: string;
   message?: string | string[];
@@ -22,6 +23,13 @@ export default function CheckoutClient() {
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
+  const [isGift, setIsGift] = useState(false);
+  const [giftRecipientName, setGiftRecipientName] = useState('');
+  const [giftRecipientPhone, setGiftRecipientPhone] = useState('');
+  const [giftRecipientCity, setGiftRecipientCity] = useState('');
+  const [giftRecipientAddress, setGiftRecipientAddress] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
+  const [giftShowSenderName, setGiftShowSenderName] = useState(true);
   const [discountCode, setDiscountCode] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,6 +54,9 @@ export default function CheckoutClient() {
           </p>
         )}
         {done.giftAtomizer && <p>اتومایزر هدیه همراه سفارش شما ارسال می‌شود.</p>}
+        {done.isGift && (
+          <p>این سفارش با پک هدیه و بدون فاکتور و قیمت برای گیرنده ارسال می‌شود.</p>
+        )}
         {done.orderNumber && done.trackingCode && (
           <div className="note-box track-keep">
             <p>
@@ -105,6 +116,17 @@ export default function CheckoutClient() {
           address: address.trim(),
           ...(discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
           ...(email.trim() ? { email: email.trim() } : {}),
+          ...(isGift
+            ? {
+                isGift: true,
+                giftRecipientName: giftRecipientName.trim(),
+                giftRecipientPhone: giftRecipientPhone.trim(),
+                giftRecipientCity: giftRecipientCity.trim(),
+                giftRecipientAddress: giftRecipientAddress.trim(),
+                ...(giftMessage.trim() ? { giftMessage: giftMessage.trim() } : {}),
+                giftShowSenderName,
+              }
+            : {}),
           items: cart.map((item) => ({
             variantId: item.variantId,
             quantity: item.quantity,
@@ -219,6 +241,91 @@ export default function CheckoutClient() {
               autoComplete="street-address"
             />
           </label>
+          <div className="gift-pack-box">
+            <label className="remember-me">
+              <input
+                type="checkbox"
+                checked={isGift}
+                onChange={(event) => setIsGift(event.target.checked)}
+              />
+              این سفارش هدیه است 🎁
+            </label>
+            <small>
+              با پک هدیه و بدون فاکتور و قیمت، مستقیم برای گیرنده ارسال
+              می‌شود — بدون هزینه‌ی اضافه.
+            </small>
+            {isGift && (
+              <div className="gift-pack-fields">
+                <label className="field">
+                  نام گیرنده‌ی هدیه
+                  <input
+                    required
+                    maxLength={80}
+                    value={giftRecipientName}
+                    onChange={(event) => setGiftRecipientName(event.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="field">
+                  موبایل گیرنده
+                  <input
+                    required
+                    dir="ltr"
+                    inputMode="tel"
+                    pattern="09[0-9]{9}"
+                    title="شماره‌ی موبایل یازده رقمی با ۰۹ شروع می‌شود"
+                    value={giftRecipientPhone}
+                    onChange={(event) => setGiftRecipientPhone(event.target.value)}
+                    autoComplete="off"
+                    placeholder="09123456789"
+                  />
+                </label>
+                <label className="field">
+                  شهر گیرنده
+                  <input
+                    required
+                    maxLength={60}
+                    value={giftRecipientCity}
+                    onChange={(event) => setGiftRecipientCity(event.target.value)}
+                    autoComplete="off"
+                    placeholder="مثلاً شیراز"
+                  />
+                </label>
+                <label className="field">
+                  نشانی کامل گیرنده
+                  <textarea
+                    required
+                    maxLength={500}
+                    rows={3}
+                    value={giftRecipientAddress}
+                    onChange={(event) => setGiftRecipientAddress(event.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="field">
+                  پیام کارت هدیه (اختیاری)
+                  <textarea
+                    maxLength={500}
+                    rows={2}
+                    value={giftMessage}
+                    onChange={(event) => setGiftMessage(event.target.value)}
+                    placeholder="متنی که روی کارت هدیه نوشته می‌شود"
+                  />
+                </label>
+                <label className="remember-me">
+                  <input
+                    type="checkbox"
+                    checked={giftShowSenderName}
+                    onChange={(event) => setGiftShowSenderName(event.target.checked)}
+                  />
+                  اسم من برای گیرنده آورده شود
+                </label>
+                {!giftShowSenderName && (
+                  <small>هدیه ناشناس ارسال می‌شود؛ نام شما روی کارت و بسته نمی‌آید.</small>
+                )}
+              </div>
+            )}
+          </div>
           <label className="field">
             کد تخفیف (اختیاری)
             <input

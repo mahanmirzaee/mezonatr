@@ -63,6 +63,13 @@ interface AdminOrder {
   status: OrderStatus;
   totalToman: number;
   giftAtomizer: boolean;
+  isGift: boolean;
+  giftRecipientName: string | null;
+  giftRecipientPhone: string | null;
+  giftRecipientCity: string | null;
+  giftRecipientAddress: string | null;
+  giftMessage: string | null;
+  giftShowSenderName: boolean;
   items: AdminOrderItem[];
 }
 
@@ -220,10 +227,32 @@ function OrdersTab() {
                 </td>
                 <td>
                   {order.customerName}
+                  {order.isGift && <span className="gift-badge">🎁 هدیه</span>}
                   <br />
                   <span dir="ltr">{order.phone}</span>
                   <br />
                   <small>{order.address}</small>
+                  {order.isGift && (
+                    <div className="gift-block">
+                      <strong>پک هدیه — بدون فاکتور و قیمت</strong>
+                      <br />
+                      گیرنده: {order.giftRecipientName ?? '—'}
+                      <br />
+                      <span dir="ltr">{order.giftRecipientPhone ?? ''}</span>
+                      <br />
+                      {order.giftRecipientCity} — {order.giftRecipientAddress}
+                      {order.giftMessage && (
+                        <>
+                          <br />
+                          پیام کارت: {order.giftMessage}
+                        </>
+                      )}
+                      <br />
+                      {order.giftShowSenderName
+                        ? `فرستنده روی کارت: ${order.customerName}`
+                        : 'فرستنده: ناشناس (نام خریدار روی کارت و بسته نوشته نشود)'}
+                    </div>
+                  )}
                 </td>
                 <td>
                   {order.items.map((item) => (

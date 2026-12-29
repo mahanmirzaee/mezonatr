@@ -1431,6 +1431,40 @@ main {
 .remember-me small { flex-basis: 100%; color: var(--muted); font-weight: 400; }
 .auth-scene .remember-me small { color: rgba(243, 229, 195, 0.75); }
 
+/* ---------- gift pack (checkout + admin) ---------- */
+.gift-pack-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border: 1px dashed var(--gold);
+  border-radius: 0.9rem;
+  padding: 0.9rem 1rem;
+  background: rgba(176, 138, 60, 0.06);
+}
+.gift-pack-box > small { color: var(--muted); font-weight: 400; }
+.gift-pack-fields { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 0.6rem; }
+.gift-pack-fields > small { color: var(--muted); font-weight: 400; }
+.gift-badge {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  padding: 0.08rem 0.55rem;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gift-block {
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px dashed var(--gold);
+  border-radius: 0.7rem;
+  background: rgba(176, 138, 60, 0.06);
+  font-size: 0.88rem;
+  line-height: 1.9;
+}
+
 /* ---------- back to top ---------- */
 /* Physical left: the support widget sits at the physical right in this
    RTL layout (inset-inline-start), so the two can never overlap. The

@@ -141,6 +141,17 @@ model Order {
   orderNumber   String        @unique
   trackingCode  String
   customerEmail String?
+  // Gift pack (free): when isGift is set, the parcel ships to the gift
+  // recipient below — packed without invoice/prices, with the optional
+  // gift-card message. giftShowSenderName=false means an anonymous gift:
+  // the sender's name must not appear on the card or the parcel.
+  isGift               Boolean @default(false)
+  giftRecipientName    String?
+  giftRecipientPhone   String?
+  giftRecipientCity    String?
+  giftRecipientAddress String?
+  giftMessage          String?
+  giftShowSenderName   Boolean @default(true)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   items         OrderItem[]
