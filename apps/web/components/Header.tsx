@@ -6,6 +6,11 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 're
 import { formatNumber } from '@/lib/api';
 import { useStore } from '@/lib/store';
 
+// Opening-festival announcement: shown in the desktop topbar and, on
+// mobile (where the topbar is hidden), as a slim strip under the header.
+const OPENING_BANNER =
+  '🎉 جشنواره‌ی افتتاحیه‌ی مزون عطر — پک کادویی رایگان + ارسال رایگان + اتومایزر هدیه با خرید دو عطر';
+
 export default function Header() {
   const router = useRouter();
   const { cartCount, wishlist, compare, session } = useStore();
@@ -69,8 +74,9 @@ export default function Header() {
     .join(' ');
 
   return (
+    <>
     <header ref={headerRef} className={headerClass}>
-      <p className="topbar">ارسال رایگان و پرداخت هنگام تحویل در تهران · با خرید دو عطر، اتومایزر هدیه بگیرید</p>
+      <p className="topbar">{OPENING_BANNER}</p>
       <div className="header-top">
         <button
           ref={menuButtonRef}
@@ -151,5 +157,9 @@ export default function Header() {
         <Link href="/finder" className="nav-highlight">رایحه‌یاب</Link>
       </nav>
     </header>
+    {/* Mobile-only strip in normal flow after the sticky header, so it
+        scrolls away and never grows the header. Hidden on desktop. */}
+    <p className="opening-strip">{OPENING_BANNER}</p>
+    </>
   );
 }

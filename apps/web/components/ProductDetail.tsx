@@ -1,7 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type TouchEvent as ReactTouchEvent,
+} from 'react';
 import {
   formatNumber,
   formatPrice,
@@ -19,10 +25,18 @@ export default function ProductDetail({ product }: { product: Product }) {
   // Pack is a deliberate choice: nothing is pre-selected, and the buy
   // button stays disabled until the customer picks one of the two.
   const [pack, setPack] = useState<PackType | null>(null);
-  // One photo per product (user decision 2026-12-26): always the main shot,
-  // never switched by volume or thumbnails.
-  const photo = product.imageUrl;
+  // Gallery: the main photo plus the alt shot when one exists (the alt
+  // image was stored all along but never displayed). Products with a
+  // single photo render exactly as before — no thumbnails, no swipe.
+  const photos: string[] = [];
+  for (const candidate of [product.imageUrl, product.imageAltUrl]) {
+    if (candidate && !photos.includes(candidate)) photos.push(candidate);
+  }
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photo = photos[photoIndex] ?? photos[0] ?? null;
   const [lightbox, setLightbox] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const suppressPhotoClick = useRef(false);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -55,15 +69,63 @@ export default function ProductDetail({ product }: { product: Product }) {
     if (addToCart(product, selected.id, quantity, pack)) setAdded(true);
   }
 
+  function stepPhoto(step: 1 | -1) {
+    setPhotoIndex(
+      (index) => (index + step + photos.length) % photos.length,
+    );
+  }
+
+  function onPhotoClick() {
+    // A swipe ends in a click on the photo button; that click must not
+    // open the lightbox.
+    if (suppressPhotoClick.current) {
+      suppressPhotoClick.current = false;
+      return;
+    }
+    if (photo) setLightbox(true);
+  }
+
+  function onPhotoKeyDown(event: ReactKeyboardEvent) {
+    if (photos.length < 2) return;
+    // RTL: the next photo sits to the left.
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      stepPhoto(1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      stepPhoto(-1);
+    }
+  }
+
+  function onGalleryTouchStart(event: ReactTouchEvent) {
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  }
+
+  function onGalleryTouchEnd(event: ReactTouchEvent) {
+    if (touchStartX.current === null) return;
+    const endX = event.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 40 || photos.length < 2) return;
+    suppressPhotoClick.current = true;
+    // RTL: swiping left moves to the next photo.
+    stepPhoto(delta < 0 ? 1 : -1);
+  }
+
   const travellerInDescription = product.description?.includes('مسافری');
 
   return (
     <div className="detail">
-      <div className="detail-gallery">
+      <div
+        className="detail-gallery"
+        onTouchStart={onGalleryTouchStart}
+        onTouchEnd={onGalleryTouchEnd}
+      >
         <button
           type="button"
           className="detail-photo"
-          onClick={() => photo && setLightbox(true)}
+          onClick={onPhotoClick}
+          onKeyDown={onPhotoKeyDown}
           aria-label="بزرگ‌نمایی عکس محصول"
         >
           {photo ? (
@@ -77,6 +139,25 @@ export default function ProductDetail({ product }: { product: Product }) {
           {product.isNew && <span className="badge">جدید</span>}
           {product.isBestseller && <span className="badge badge-gold">پرفروش</span>}
         </button>
+        {photos.length > 1 && (
+          <div className="detail-thumbs" role="group" aria-label="عکس‌های محصول">
+            {photos.map((src, index) => (
+              <button
+                key={src}
+                type="button"
+                className={
+                  index === photoIndex ? 'detail-thumb active' : 'detail-thumb'
+                }
+                onClick={() => setPhotoIndex(index)}
+                aria-label={`عکس ${formatNumber(index + 1)} محصول`}
+                aria-pressed={index === photoIndex}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="detail-info">
