@@ -30,7 +30,54 @@ export const metadata: Metadata = {
     description: 'عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل.',
     locale: 'fa_IR',
     type: 'website',
+    url: '/',
+    siteName: 'مزون عطر',
+    images: [
+      {
+        url: '/brand/logo-mark.png',
+        width: 420,
+        height: 339,
+        alt: 'مزون عطر — Maison de Parfum',
+      },
+    ],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'مزون عطر',
+    description: 'عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل.',
+    images: ['/brand/logo-mark.png'],
+  },
+};
+
+// Structured data for search engines: who the store is (Organization) and
+// what the site is (WebSite, with the catalog search as its SearchAction).
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      name: 'مزون عطر',
+      alternateName: 'Mezon Atr — Maison de Parfum',
+      url: siteUrl,
+      logo: `${siteUrl}/brand/logo-full.png`,
+    },
+    {
+      '@type': 'WebSite',
+      name: 'مزون عطر',
+      alternateName: 'Mezon Atr',
+      url: siteUrl,
+      inLanguage: 'fa-IR',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: `${siteUrl}/products?search={search_term_string}`,
+        },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -73,6 +120,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <SupportWidget />
           <BackToTop />
         </StoreProvider>
+        <script
+          type="application/ld+json"
+          // Escape "<" so a value can never close the script tag early;
+          // the JSON stays valid (same pattern as the product pages).
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+          }}
+        />
       </body>
     </html>
   );

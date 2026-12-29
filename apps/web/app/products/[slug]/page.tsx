@@ -19,6 +19,7 @@ export async function generateMetadata({
   return {
     title: product.nameFa,
     description,
+    alternates: { canonical: `/products/${slug}` },
     openGraph: {
       title: `${product.nameFa} | مزون عطر`,
       description,
@@ -65,9 +66,11 @@ export default async function ProductPage({
   const pricedVariant = product.variants.find(
     (variant) => variant.priceToman !== null,
   );
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
+    url: `${siteUrl}/products/${product.slug}`,
     name: product.nameFa,
     alternateName: product.nameEn,
     brand: { '@type': 'Brand', name: product.brand },

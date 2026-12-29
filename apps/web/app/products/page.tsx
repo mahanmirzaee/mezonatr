@@ -98,6 +98,11 @@ export async function generateMetadata({
   return {
     title,
     description: `${title} در مزون عطر، در حجم‌های ۵۰ و ۱۰۰ میل با اتومایزر هدیه برای خرید دو عطر.`,
+    alternates: {
+      // The gender listings are in the sitemap, so each is its own
+      // canonical; the plain listing canonicalizes to itself.
+      canonical: gender ? `/products?gender=${gender}` : '/products',
+    },
   };
 }
 
