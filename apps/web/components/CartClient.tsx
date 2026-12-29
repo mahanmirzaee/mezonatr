@@ -24,7 +24,7 @@ export default function CartClient() {
     <div className="cart-layout">
       <ul className="cart-list">
         {cart.map((item) => (
-          <li key={item.variantId} className="cart-item">
+          <li key={`${item.variantId}:${item.packType}`} className="cart-item">
             <Link href={`/products/${item.slug}`} className="cart-thumb">
               {item.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -42,12 +42,19 @@ export default function CartClient() {
               <p className="card-brand">
                 {item.brand} · {formatNumber(item.volumeMl)} میل
               </p>
+              <p>
+                {item.packType === 'GIFT' ? (
+                  <span className="pack-badge pack-badge-gift">🎁 پک کادویی</span>
+                ) : (
+                  <span className="pack-badge">پک معمولی</span>
+                )}
+              </p>
               <p className="cart-item-price">{formatPrice(item.priceToman)}</p>
             </div>
             <div className="qty" aria-label="تعداد">
               <button
                 type="button"
-                onClick={() => setQuantity(item.variantId, item.quantity - 1)}
+                onClick={() => setQuantity(item.variantId, item.packType, item.quantity - 1)}
                 aria-label="کم کردن تعداد"
               >
                 −
@@ -55,7 +62,7 @@ export default function CartClient() {
               <span>{formatNumber(item.quantity)}</span>
               <button
                 type="button"
-                onClick={() => setQuantity(item.variantId, item.quantity + 1)}
+                onClick={() => setQuantity(item.variantId, item.packType, item.quantity + 1)}
                 aria-label="زیاد کردن تعداد"
               >
                 +
@@ -67,7 +74,7 @@ export default function CartClient() {
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => removeFromCart(item.variantId)}
+              onClick={() => removeFromCart(item.variantId, item.packType)}
             >
               حذف
             </button>

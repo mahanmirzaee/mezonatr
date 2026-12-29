@@ -46,6 +46,7 @@ interface AdminOrderItem {
   id: string;
   quantity: number;
   unitPriceToman: number;
+  packType: 'REGULAR' | 'GIFT';
   variant: {
     volumeMl: number;
     product: { nameFa: string; slug: string };
@@ -257,7 +258,12 @@ function OrdersTab() {
                 <td>
                   {order.items.map((item) => (
                     <div key={item.id}>
-                      {item.variant.product.nameFa} · {formatNumber(item.variant.volumeMl)} میل × {formatNumber(item.quantity)}
+                      {item.variant.product.nameFa} · {formatNumber(item.variant.volumeMl)} میل × {formatNumber(item.quantity)}{' '}
+                      {item.packType === 'GIFT' ? (
+                        <span className="pack-badge pack-badge-gift">🎁 پک کادویی</span>
+                      ) : (
+                        <span className="pack-badge">پک معمولی</span>
+                      )}
                     </div>
                   ))}
                   {order.giftAtomizer && <small>اتومایزر هدیه دارد</small>}

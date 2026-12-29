@@ -30,7 +30,15 @@ export interface OrderNotification {
   // false = anonymous gift: the sender's name must not reach the card
   // or the parcel (see the gift block in buildOrderEmailText).
   giftShowSenderName?: boolean;
-  lines: { nameFa: string; volumeMl: number; quantity: number; unitPriceToman: number }[];
+  lines: {
+    nameFa: string;
+    volumeMl: number;
+    quantity: number;
+    unitPriceToman: number;
+    /** Pack chosen per line on the product page; GIFT lines are marked
+     *  in the item list so packing cannot mix the packs up. */
+    packType?: 'REGULAR' | 'GIFT';
+  }[];
 }
 
 export interface OutgoingEmail {
@@ -57,7 +65,7 @@ function formatToman(value: number): string {
 export function buildOrderEmailText(order: OrderNotification): string {
   const lines = order.lines.map(
     (line) =>
-      `- ${line.nameFa} (${line.volumeMl} میل) × ${line.quantity} — ${formatToman(line.unitPriceToman * line.quantity)}`,
+      `- ${line.nameFa} (${line.volumeMl} میل) × ${line.quantity} — ${formatToman(line.unitPriceToman * line.quantity)}${line.packType === 'GIFT' ? ' — 🎁 پک کادویی' : ''}`,
   );
   // Gift block: packing instructions for the owner. For an anonymous
   // gift the sender is named ONLY as «ناشناس» here — the buyer's name
