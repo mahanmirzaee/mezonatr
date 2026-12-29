@@ -115,6 +115,8 @@ main {
 .header-search button:hover { background: var(--gold-dark); }
 
 .header-actions { display: flex; gap: 0.4rem; margin-inline-start: auto; }
+/* Hamburger toggle: mobile only (shown in the ≤768px block below). */
+.header-menu-button { display: none; }
 .header-action {
   position: relative;
   display: inline-flex;
@@ -1211,37 +1213,61 @@ main {
 
 /* Slim mobile header: the sticky header used to stack the announcement
    bar, a brand row, a full-width search row and a wrapping category nav,
-   eating a large share of a phone viewport. On small screens it becomes
-   one compact brand + search + icon row (announcement bar hidden,
-   secondary actions hidden, icon labels hidden) above a single slim,
-   horizontally scrollable category row. Height stays constant while
-   scrolling (compact still only adds a shadow), so no flicker. */
+   eating a large share of a phone viewport. An in-row search (PR #7) then
+   overlapped the «مزون عطر» wordmark at phone widths, so the mobile
+   layout is now two rows — [hamburger · brand · cart/account icons] over
+   one slim full-width search row — and the category nav moves into a
+   slide-down hamburger panel. The brand never shares its row with the
+   search box, so nothing can overlap or clip it at 360px or 449px.
+   Height stays constant while scrolling (compact still only adds a
+   shadow), so no flicker. The header is sticky in normal flow and no
+   page relies on scroll-margin/scroll-padding offsets, so the slimmer
+   height needs no content compensation; the open panel overlays the
+   page only until a link, an outside tap, or ✕/Escape closes it. */
 @media (max-width: 768px) {
-  .site-header { padding: 0.45rem 1rem 0.3rem; }
+  .site-header { padding: 0.45rem 1rem 0.4rem; }
   .topbar { display: none; }
-  .header-top { flex-wrap: nowrap; gap: 0.5rem; }
-  .brand { gap: 0.45rem; }
-  .brand-mark { width: 36px; }
-  .brand .logo { font-size: 1.02rem; }
+  .header-top { flex-wrap: wrap; gap: 0.45rem 0.5rem; }
+  .header-menu-button {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.35rem; height: 2.35rem; flex: 0 0 auto;
+    border: 1px solid rgba(176,138,62,0.65); border-radius: 999px;
+    background: rgba(243,229,195,0.08); color: var(--cream);
+    font-size: 1.15rem; line-height: 1; cursor: pointer;
+  }
+  .brand { gap: 0.45rem; flex: 0 0 auto; }
+  .brand-mark { width: 38px; }
+  .brand .logo { font-size: 1.15rem; }
   .brand-latin { display: none; }
-  .header-search { order: 0; flex: 1 1 auto; max-width: none; }
-  .header-search input { padding: 0.32rem 0.7rem; font-size: 0.88rem; }
-  .header-search button { padding: 0.32rem 0.6rem; font-size: 0.85rem; }
+  .header-search { order: 3; flex: 1 1 100%; max-width: none; }
+  .header-search input { padding: 0.36rem 0.8rem; font-size: 0.9rem; }
+  .header-search button { padding: 0.36rem 0.9rem; font-size: 0.88rem; flex: 0 0 auto; }
   .header-actions { gap: 0.05rem; }
-  .header-action { padding: 0.3rem 0.42rem; font-size: 1.02rem; }
+  .header-action { padding: 0.3rem 0.42rem; font-size: 1.05rem; }
   .header-action-label { display: none; }
   .header-action-secondary { display: none; }
+  /* Category nav = hamburger panel, anchored under the sticky header. */
   .header-nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 0.2rem 1.1rem;
-    margin-top: 0.3rem;
-    padding-bottom: 0.2rem;
-    font-size: 0.92rem;
+    position: absolute; top: 100%; inset-inline: 0; z-index: 19;
+    flex-direction: column; flex-wrap: nowrap; gap: 0;
+    max-width: none; max-height: calc(100dvh - 6rem); overflow-y: auto;
+    margin: 0; padding: 0.35rem 1rem 0.55rem;
+    background: linear-gradient(180deg, rgba(13,47,42,0.98), rgba(10,36,32,0.98));
+    border-bottom: 1px solid rgba(176,138,62,0.55);
+    box-shadow: 0 24px 40px rgba(0,0,0,0.35);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-0.5rem);
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
   }
-  .header-nav::-webkit-scrollbar { display: none; }
-  .header-nav a { white-space: nowrap; }
+  .site-header.menu-open .header-nav {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s;
+  }
+  .header-nav a {
+    padding: 0.65rem 0.2rem; font-size: 1rem; white-space: normal;
+    border-bottom: 1px solid rgba(243,229,195,0.12);
+  }
+  .header-nav a:last-child { border-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-halo, .hero-logo, .hero-visual, .brand-marquee-track, .support-button { animation: none !important; }
