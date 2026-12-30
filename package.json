@@ -22,5 +22,11 @@
   "workspaces": [
     "apps/web",
     "apps/api"
-  ]
+  ],
+  "overrides": {
+    "postcss": "^8.5.35",
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0",
+    "glob": "^14.0.9"
+  }
 }
