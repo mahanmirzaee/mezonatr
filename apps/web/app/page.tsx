@@ -5,6 +5,7 @@ import HeroSlider, { type HeroSlide } from '@/components/HeroSlider';
 import ProductCard from '@/components/ProductCard';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import { currentSeasonFa, fetchProducts, includesFa, type Product } from '@/lib/api';
+import { BRAND_PAGES } from '@/lib/brands';
 
 // Always render against the live catalog (prices/stock change in admin).
 export const dynamic = 'force-dynamic';
@@ -210,6 +211,30 @@ export default async function HomePage() {
           عطر یونیسکس
           <small>برای همه‌ی سلیقه‌ها{unisex.products.length > 0 ? ` · ${unisex.products.length.toLocaleString('fa-IR')} مدل` : ''}</small>
         </Link>
+      </section>
+
+      <section className="brands-home reveal" aria-label="خانه‌های عطر">
+        <div className="section-head">
+          <h2 className="section-title">خانه‌های عطر</h2>
+          <Link href="/brands" className="section-more">
+            مشاهده‌ی همه
+          </Link>
+        </div>
+        <p className="brands-home-sub">
+          از دیور و شانل تا کرید و آمواج؛ هر خانه‌ی عطر، جهان و امضای خودش را
+          دارد. خانه‌ی محبوب‌تان را انتخاب کنید.
+        </p>
+        <div className="brands-home-grid">
+          {BRAND_PAGES.map((brand) => (
+            <Link
+              key={brand.slug}
+              href={`/brands/${brand.slug}`}
+              className="brand-pill"
+            >
+              {brand.nameFa}
+            </Link>
+          ))}
+        </div>
       </section>
 
       <section className="gift-banner reveal" aria-label="هدیه‌ی خرید">

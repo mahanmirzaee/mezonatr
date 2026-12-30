@@ -154,6 +154,7 @@ export default function Header() {
         <Link href="/products?gender=WOMEN">زنانه</Link>
         <Link href="/products?gender=UNISEX">یونیسکس</Link>
         <Link href="/products">همه‌ی محصولات</Link>
+        <Link href="/brands">برندها</Link>
         <Link href="/finder" className="nav-highlight">رایحه‌یاب</Link>
       </nav>
     </header>
