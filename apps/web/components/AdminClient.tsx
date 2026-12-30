@@ -7,7 +7,7 @@
  * non-admins and the API enforces the role against the database anyway.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { API_URL, formatNumber, formatPrice, type Product } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import AuthForm from './AuthForm';
@@ -341,13 +341,103 @@ function OrdersTab() {
   );
 }
 
-function VariantRow({ product, variantId, volumeMl, priceToman, stock, onSaved }: {
+/** Persian/Arabic digits and thousand separators → plain ASCII digits. */
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[,٬\s]/g, '');
+}
+
+/** Client mirror of the API's rounding (preview only; the server is the truth). */
+function previewEffective(priceToman: number, percent: number): number {
+  if (percent <= 0) return priceToman;
+  return Math.round((priceToman * (1 - percent / 100)) / 1000) * 1000;
+}
+
+/**
+ * Per-product «درصد تخفیف» editor, shown once per product (rowSpan over
+ * its variant rows). Stores only the percent; the API derives the
+ * effective prices from it everywhere, and the preview below mirrors
+ * that math so the admin sees exactly what customers will pay.
+ */
+function DiscountCell({ product, onSaved }: { product: Product; onSaved: () => void }) {
+  const [percent, setPercent] = useState(product.discountPercent.toString());
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const parsed = Number(normalizeDigits(percent));
+  const valid = percent.trim() !== '' && Number.isInteger(parsed) && parsed >= 0 && parsed <= 90;
+  const previewPercent = valid ? parsed : 0;
+
+  async function save() {
+    setError(null);
+    if (!valid) {
+      setError('درصد تخفیف باید عددی صحیح بین ۰ تا ۹۰ باشد.');
+      return;
+    }
+    setBusy(true);
+    setSaved(false);
+    try {
+      await adminFetch(`/admin/products/${product.id}/discount`, {
+        method: 'PATCH',
+        body: JSON.stringify({ discountPercent: parsed }),
+      });
+      setSaved(true);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیره انجام نشد');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="discount-cell">
+      <span className="discount-input-row">
+        <input
+          dir="ltr"
+          inputMode="numeric"
+          value={percent}
+          onChange={(event) => setPercent(event.target.value)}
+          aria-label="درصد تخفیف"
+        />
+        <span>٪</span>
+        <button type="button" className="btn btn-ghost" onClick={() => void save()} disabled={busy}>
+          {busy ? '…' : 'ثبت'}
+        </button>
+      </span>
+      {previewPercent > 0 &&
+        [...product.variants]
+          .sort((a, b) => a.volumeMl - b.volumeMl)
+          .map((variant) =>
+            variant.priceToman !== null ? (
+              <small key={variant.id} className="discount-preview">
+                {formatNumber(variant.volumeMl)} میل: {formatPrice(variant.priceToman)} ←{' '}
+                {formatPrice(previewEffective(variant.priceToman, previewPercent))}
+              </small>
+            ) : null,
+          )}
+      {previewPercent === 0 && product.discountPercent > 0 && (
+        <small className="discount-preview">با صفر، تخفیف حذف می‌شود</small>
+      )}
+      {saved && <small className="gift-text"> ذخیره شد ✓</small>}
+      {error && <small className="form-error"> {error}</small>}
+    </div>
+  );
+}
+
+function VariantRow({ product, variantId, volumeMl, priceToman, stock, onSaved, discountCell, discountRowSpan }: {
   product: Product;
   variantId: string;
   volumeMl: number;
   priceToman: number | null;
   stock: number;
   onSaved: () => void;
+  /** Rendered once per product, spanning its variant rows. */
+  discountCell?: ReactNode;
+  discountRowSpan?: number;
 }) {
   const [price, setPrice] = useState(priceToman?.toString() ?? '');
   const [stockValue, setStockValue] = useState(stock.toString());
@@ -436,6 +526,7 @@ function VariantRow({ product, variantId, volumeMl, priceToman, stock, onSaved }
         {saved && <small className="gift-text"> ذخیره شد ✓</small>}
         {error && <small className="form-error"> {error}</small>}
       </td>
+      {discountCell !== undefined && <td rowSpan={discountRowSpan}>{discountCell}</td>}
     </tr>
   );
 }
@@ -480,13 +571,14 @@ function ProductsTab() {
               <th>قیمت (تومان)</th>
               <th>موجودی</th>
               <th></th>
+              <th>درصد تخفیف</th>
             </tr>
           </thead>
           <tbody>
             {visible.flatMap((product) =>
               [...product.variants]
                 .sort((a, b) => a.volumeMl - b.volumeMl)
-                .map((variant) => (
+                .map((variant, index) => (
                   <VariantRow
                     key={variant.id}
                     product={product}
@@ -495,6 +587,12 @@ function ProductsTab() {
                     priceToman={variant.priceToman}
                     stock={variant.stock ?? 0}
                     onSaved={() => void load()}
+                    discountCell={
+                      index === 0 ? (
+                        <DiscountCell product={product} onSaved={() => void load()} />
+                      ) : undefined
+                    }
+                    discountRowSpan={product.variants.length}
                   />
                 )),
             )}
