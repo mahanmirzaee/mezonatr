@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 export default async function BrandsIndexPage() {
   const { products, ok } = await fetchProducts();
   const counts = new Map<string, number>();
+  let othersCount = 0;
   if (ok) {
     for (const brand of BRAND_PAGES) {
       counts.set(
@@ -28,6 +29,11 @@ export default async function BrandsIndexPage() {
           .length,
       );
     }
+    const pagedNames = new Set(BRAND_PAGES.flatMap((brand) => brand.catalogNames));
+    othersCount = products.filter(
+      (product) =>
+        !pagedNames.has(product.brand) && product.brand !== 'نامشخص',
+    ).length;
   }
 
   return (
@@ -49,14 +55,48 @@ export default async function BrandsIndexPage() {
             href={`/brands/${brand.slug}`}
             className="brand-card"
           >
-            <span className="brand-card-name">عطرهای {brand.nameFa}</span>
-            {ok && (
-              <span className="brand-card-count">
-                {formatNumber(counts.get(brand.slug) ?? 0)} محصول
-              </span>
-            )}
+            <span className="brand-card-band" aria-hidden="true">
+              {brand.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className={
+                    brand.logoWide
+                      ? 'brand-card-logo'
+                      : 'brand-card-logo brand-card-logo-tall'
+                  }
+                  src={brand.logo}
+                  alt=""
+                  loading="lazy"
+                />
+              ) : (
+                <span className="brand-card-latin latin-display">
+                  {brand.nameEn}
+                </span>
+              )}
+            </span>
+            <span className="brand-card-body">
+              <span className="brand-card-name">عطرهای {brand.nameFa}</span>
+              {ok && (
+                <span className="brand-card-count">
+                  {formatNumber(counts.get(brand.slug) ?? 0)} محصول
+                </span>
+              )}
+            </span>
           </Link>
         ))}
+        <Link href="/brands/others" className="brand-card">
+          <span className="brand-card-band" aria-hidden="true">
+            <span className="brand-card-latin latin-display">✦</span>
+          </span>
+          <span className="brand-card-body">
+            <span className="brand-card-name">سایر برندها</span>
+            {ok && (
+              <span className="brand-card-count">
+                {formatNumber(othersCount)} محصول از برندهای دیگر
+              </span>
+            )}
+          </span>
+        </Link>
       </section>
     </>
   );
