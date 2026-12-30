@@ -2191,3 +2191,114 @@ html, body { overflow-x: hidden; }
   .brand-pill, .finder-chip, .finder-loved-item { transition: none; }
   .brand-pill:hover { transform: none; }
 }
+
+/* ---------- branded loading / error / not-found screens ---------- */
+/* components/BrandScreen: deep-green panel with gold dust, so loading
+   and failure states stay inside the store's luxury identity. */
+.brand-screen {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  border-radius: var(--radius);
+  padding: clamp(3rem, 9vw, 5.5rem) 1.25rem clamp(3.5rem, 9vw, 5rem);
+  margin-top: 1.25rem;
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 0%, rgba(176, 138, 60, 0.25), transparent),
+    linear-gradient(168deg, #071f1a 0%, #0d2f2a 42%, #0a2420 78%, #061713 100%);
+  color: #f3e5c3;
+}
+.brand-screen-particles { position: absolute; inset: 0; pointer-events: none; }
+.brand-screen-particles span {
+  position: absolute;
+  bottom: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e9cf8f 0%, rgba(233, 207, 143, 0) 70%);
+  opacity: 0;
+  animation: brand-dust 7s ease-in-out infinite;
+}
+.brand-screen-particles span:nth-child(1) { inset-inline-start: 18%; animation-delay: 0s; }
+.brand-screen-particles span:nth-child(2) { inset-inline-start: 34%; animation-delay: 1.4s; width: 7px; height: 7px; }
+.brand-screen-particles span:nth-child(3) { inset-inline-start: 50%; animation-delay: 2.6s; }
+.brand-screen-particles span:nth-child(4) { inset-inline-start: 63%; animation-delay: 0.8s; width: 4px; height: 4px; }
+.brand-screen-particles span:nth-child(5) { inset-inline-start: 76%; animation-delay: 3.4s; width: 6px; height: 6px; }
+.brand-screen-particles span:nth-child(6) { inset-inline-start: 88%; animation-delay: 2s; }
+@keyframes brand-dust {
+  0% { transform: translateY(0); opacity: 0; }
+  18% { opacity: 0.9; }
+  55% { opacity: 0.55; }
+  100% { transform: translateY(-46vh); opacity: 0; }
+}
+.brand-screen-logo {
+  position: relative;
+  margin: 0 auto 0.9rem;
+  filter: drop-shadow(0 10px 26px rgba(176, 138, 60, 0.35));
+  animation: brand-logo-in 0.9s ease both;
+}
+@keyframes brand-logo-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.brand-screen-wordmark {
+  position: relative;
+  margin: 0;
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+  font-weight: 800;
+  color: #fff8e8;
+  line-height: 1.3;
+}
+.brand-screen-latin {
+  position: relative;
+  margin: 0.15rem 0 0;
+  color: var(--gold);
+  letter-spacing: 0.35em;
+  font-size: 0.78rem;
+}
+.brand-screen-shimmer {
+  position: relative;
+  width: 180px;
+  height: 2px;
+  margin: 1.9rem auto 1.4rem;
+  border-radius: 999px;
+  background: rgba(233, 207, 143, 0.22);
+  overflow: hidden;
+}
+.brand-screen-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  inset-inline-start: -45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #e9cf8f, transparent);
+  animation: brand-shimmer 1.8s ease-in-out infinite;
+}
+@keyframes brand-shimmer {
+  to { transform: translateX(-320%); }
+}
+.brand-screen-tagline { position: relative; margin: 0; color: rgba(243, 229, 195, 0.88); }
+.brand-screen-title {
+  position: relative;
+  margin: 1.6rem 0 0.6rem;
+  color: #fff8e8;
+  font-size: clamp(1.35rem, 4.5vw, 1.8rem);
+}
+.brand-screen-body { position: relative; }
+.brand-screen-body p { margin: 0 auto; max-width: 430px; color: rgba(243, 229, 195, 0.88); }
+.brand-screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 1.8rem;
+}
+.brand-screen .btn-primary { background: var(--gold); color: #0a2420; }
+.brand-screen .btn-primary:hover { background: #e9cf8f; }
+.brand-screen-ghost { border-color: rgba(243, 229, 195, 0.55); color: #f3e5c3; }
+.brand-screen-ghost:hover { background: rgba(243, 229, 195, 0.12); color: #fff; border-color: var(--gold); }
+@media (prefers-reduced-motion: reduce) {
+  .brand-screen-particles span, .brand-screen-shimmer::after, .brand-screen-logo { animation: none; }
+  .brand-screen-particles span { opacity: 0.5; bottom: auto; top: 22%; }
+}

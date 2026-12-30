@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<!-- Auto-retry: reloads the same address; when the app is back, the
+     real page simply loads in place of this fallback. -->
+<meta http-equiv="refresh" content="30" />
+<title>مزون عطر</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem 1rem;
+    font-family: Tahoma, system-ui, sans-serif;
+    color: #f3e5c3;
+    background:
+      radial-gradient(ellipse 65% 50% at 50% 0%, rgba(176, 138, 60, 0.25), transparent),
+      linear-gradient(168deg, #071f1a 0%, #0d2f2a 42%, #0a2420 78%, #061713 100%);
+    overflow: hidden;
+  }
+  .dust { position: fixed; inset: 0; pointer-events: none; }
+  .dust span {
+    position: absolute;
+    bottom: -8px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #e9cf8f 0%, rgba(233, 207, 143, 0) 70%);
+    opacity: 0;
+    animation: dust 7s ease-in-out infinite;
+  }
+  .dust span:nth-child(1) { right: 18%; animation-delay: 0s; }
+  .dust span:nth-child(2) { right: 34%; animation-delay: 1.4s; width: 7px; height: 7px; }
+  .dust span:nth-child(3) { right: 50%; animation-delay: 2.6s; }
+  .dust span:nth-child(4) { right: 63%; animation-delay: 0.8s; width: 4px; height: 4px; }
+  .dust span:nth-child(5) { right: 76%; animation-delay: 3.4s; width: 6px; height: 6px; }
+  .dust span:nth-child(6) { right: 88%; animation-delay: 2s; }
+  @keyframes dust {
+    0% { transform: translateY(0); opacity: 0; }
+    18% { opacity: 0.9; }
+    55% { opacity: 0.55; }
+    100% { transform: translateY(-46vh); opacity: 0; }
+  }
+  main { position: relative; max-width: 460px; }
+  .mark { font-size: 2.6rem; color: #b08a3c; line-height: 1; margin: 0 0 1rem; }
+  .wordmark { font-size: 2rem; font-weight: 800; color: #fff8e8; margin: 0 0 0.25rem; }
+  .latin { letter-spacing: 0.35em; font-size: 0.7rem; color: #b08a3c; margin: 0 0 2rem; direction: ltr; }
+  .shimmer {
+    width: 180px; height: 2px; margin: 0 auto 1.5rem;
+    border-radius: 999px; background: rgba(233, 207, 143, 0.22);
+    overflow: hidden; position: relative;
+  }
+  .shimmer::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 45%; right: -45%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #e9cf8f, transparent);
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+  @keyframes shimmer { to { transform: translateX(-320%); } }
+  h1 { font-size: 1.25rem; margin: 0 0 0.75rem; color: #fff8e8; }
+  p { line-height: 2; margin: 0 auto 1.5rem; color: rgba(243, 229, 195, 0.88); }
+  button {
+    background: #b08a3c; color: #0a2420; border: none; border-radius: 999px;
+    padding: 0.7rem 2rem; font-size: 1rem; font-weight: 700; cursor: pointer;
+    font-family: inherit;
+  }
+  button:hover { background: #e9cf8f; }
+  @media (prefers-reduced-motion: reduce) {
+    .dust span, .shimmer::after { animation: none; }
+    .dust span { opacity: 0.5; bottom: auto; top: 22%; }
+  }
+</style>
+</head>
+<body>
+  <div class="dust" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <main>
+    <p class="mark" aria-hidden="true">✦</p>
+    <p class="wordmark">مزون عطر</p>
+    <p class="latin">MAISON DE PARFUM</p>
+    <div class="shimmer" aria-hidden="true"></div>
+    <h1 id="fb-title">در حال آماده‌سازی تجربه‌ای درخور شما هستیم</h1>
+    <p id="fb-body">چند لحظه صبر کنید؛ این صفحه خودش دوباره تلاش می‌کند.</p>
+    <button type="button" onclick="window.location.reload()">تلاش دوباره</button>
+  </main>
+  <script>
+    // Honest escalation: if the outage outlasts a few minutes of
+    // auto-retries, say so plainly and ask the visitor to come back a
+    // little later (Mezon's requested wording), instead of pretending
+    // everything is fine. The start time survives the 30s meta-refresh
+    // reloads via sessionStorage.
+    (function () {
+      var KEY = 'mz_fallback_since';
+      var since = 0;
+      try {
+        since = Number(sessionStorage.getItem(KEY) || 0);
+        if (!since) {
+          since = Date.now();
+          sessionStorage.setItem(KEY, String(since));
+        }
+      } catch (e) {
+        since = Date.now();
+      }
+      if (Date.now() - since > 5 * 60 * 1000) {
+        document.getElementById('fb-title').textContent =
+          'مزون عطر در حال به‌روزرسانی است؛ لحظاتی بعد برگردید';
+        document.getElementById('fb-body').textContent =
+          'از صبر و همراهی شما سپاسگزاریم. این صفحه همچنان خودش دوباره تلاش می‌کند.';
+      }
+    })();
+  </script>
+</body>
+</html>
