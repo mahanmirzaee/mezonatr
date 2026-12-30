@@ -22,6 +22,9 @@ export default function ProductCard({ product }: { product: Product }) {
   // One photo per product: always the main shot, volume never swaps it.
   const image = product.imageUrl;
   const priced = selected?.priceToman !== null && selected?.priceToman !== undefined;
+  // With an active discount the API serves priceToman as the effective
+  // price and compareAtToman as the original; the badge shows only then.
+  const discounted = product.discountPercent > 0 && Boolean(selected?.compareAtToman);
   const inStock = selected?.inStock ?? false;
   const wished = inWishlist(product.slug);
   const compared = inCompare(product.slug);
@@ -126,11 +129,16 @@ export default function ProductCard({ product }: { product: Product }) {
           ))}
         </div>
         <p className="card-stock">{stockLabel(selected)}</p>
-        <p className="card-price">
+        <p className={discounted ? 'card-price has-discount' : 'card-price'}>
           {priced && selected?.compareAtToman ? (
             <s className="compare-price">{formatPrice(selected.compareAtToman)}</s>
           ) : null}
           {formatPrice(selected?.priceToman ?? null)}
+          {discounted && (
+            <span className="discount-badge">
+              ٪{formatNumber(product.discountPercent)} تخفیف
+            </span>
+          )}
         </p>
         <div className="card-actions">
           <button
