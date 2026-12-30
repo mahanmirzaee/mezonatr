@@ -131,7 +131,10 @@ export default function ProductDetail({ product }: { product: Product }) {
         >
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt={product.nameFa} />
+            <img
+              src={photo}
+              alt={`${product.nameFa} — عطر ${GENDER_LABEL[product.gender]}`}
+            />
           ) : (
             <span className="card-placeholder" aria-hidden="true">
               {product.nameEn}
@@ -154,7 +157,7 @@ export default function ProductDetail({ product }: { product: Product }) {
                 aria-pressed={index === photoIndex}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" />
+                <img src={src} alt={product.nameFa} />
               </button>
             ))}
           </div>
@@ -364,7 +367,10 @@ export default function ProductDetail({ product }: { product: Product }) {
           onClick={() => setLightbox(false)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo} alt={product.nameFa} />
+          <img
+            src={photo}
+            alt={`${product.nameFa} — عطر ${GENDER_LABEL[product.gender]}`}
+          />
           <button type="button" className="lightbox-close" aria-label="بستن">
             ×
           </button>
