@@ -1987,3 +1987,33 @@ html, body { overflow-x: hidden; }
   .card:hover .card-media img, .card:focus-within .card-media img { transform: none; }
   .card-hover-overlay, .card-hover-overlay > *, .card-media img { transition: none !important; }
 }
+
+/* ---------- Product discount (admin «درصد تخفیف») ---------- */
+
+/* Gold discount pill next to the struck original + effective price.
+   Shown only while a product discount is active (discountPercent > 0);
+   the API derives both prices from that single percent, so what is
+   displayed here is exactly what checkout charges. */
+.discount-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 0.55rem;
+  padding: 0.12rem 0.6rem 0.2rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d9b45c, #b08a3e);
+  color: #221a04;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.detail-price .discount-badge { font-size: 0.85rem; padding: 0.2rem 0.75rem 0.26rem; }
+/* A discounted price line carries three pieces (original, effective,
+   badge) — let it wrap on narrow cards instead of overflowing. */
+.card-price.has-discount, .detail-price.has-discount { white-space: normal; }
+
+/* Admin discount editor cell (products tab). */
+.discount-cell { min-width: 11rem; }
+.discount-input-row { display: inline-flex; align-items: center; gap: 0.4rem; }
+.discount-input-row input { width: 4.2rem; text-align: center; }
+.discount-preview { display: block; color: var(--muted); margin-top: 0.35rem; line-height: 1.7; }
