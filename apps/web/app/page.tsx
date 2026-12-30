@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import HeroParticles from '@/components/HeroParticles';
 import HeroSlider, { type HeroSlide } from '@/components/HeroSlider';
 import ProductCard from '@/components/ProductCard';
+import RevealOnScroll from '@/components/RevealOnScroll';
 import { currentSeasonFa, fetchProducts, includesFa, type Product } from '@/lib/api';
 
 // Always render against the live catalog (prices/stock change in admin).
@@ -121,16 +123,18 @@ export default async function HomePage() {
   return (
     <>
       <section className="hero">
+        <HeroParticles />
         <span className="hero-halo" aria-hidden="true" />
         <div className="hero-grid">
           <div className="hero-copy">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="hero-logo" src="/brand/logo-full.png" alt="مزون عطر — Maison de Parfum" width={230} height={253} />
             <p className="hero-kicker">✦ کالکشن +۱۰۰ رایحه‌ی منتخب</p>
-            <h1>رایحه‌ای که قبل از تو <span className="gold-word">وارد می‌شود</span></h1>
+            <h1>جایی که رایحه، <span className="gold-word">امضای تو</span> می‌شود</h1>
             <p>
-              کالکشنی از +۱۰۰ رایحه‌ی منتخب مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و
-              ۱۰۰ میل؛ رایحه‌ی دلخواهتان را با رایحه‌یاب پیدا کنید.
+              گزیده‌ای از عطرهای اورجینالِ بزرگ‌ترین خانه‌های عطرسازی جهان؛ با
+              بسته‌بندی‌ای شایسته‌ی هدیه و تجربه‌ای که از نخستین اسپری آغاز
+              می‌شود.
             </p>
             <div className="hero-actions">
               <Link href="/products" className="btn btn-primary btn-lg">
@@ -246,6 +250,8 @@ export default async function HomePage() {
         شیشه‌ی اورجینال هر عطر نیز به‌صورت سفارشی و مسافری از خارج تهیه می‌شود
         و تحویل آن حدود پانزده روز کاری زمان می‌برد.
       </p>
+
+      <RevealOnScroll />
     </>
   );
 }

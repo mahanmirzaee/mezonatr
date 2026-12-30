@@ -246,6 +246,25 @@ main {
   }
 }
 
+/* IntersectionObserver reveals (RevealOnScroll, homepage): while the
+   driver is active it owns the `.reveal` sections, so the CSS-driven
+   animation above stands down and nothing animates twice. The hidden
+   state is only ever applied by JS (`.reveal-io`), so content stays
+   fully visible with JS off, and the classes are removed again once
+   an element has revealed. Transform/opacity only. */
+html.io-reveal .reveal { animation: none; }
+/* Cards carry their own load-time fade-up; stand it down too while
+   the driver owns them, or its forwards fill would hold them visible
+   over the hidden state. Scoped to <main> so the transition below
+   also wins over the cards' own transition shorthand. */
+html.io-reveal .card, html.io-reveal .category-card { animation: none; }
+main .reveal-io {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+main .reveal-io.is-inview { opacity: 1; transform: none; }
+
 /* ---------- buttons & forms ---------- */
 .btn {
   display: inline-flex;
@@ -1030,8 +1049,14 @@ main {
   background:
     radial-gradient(ellipse 45% 55% at 18% 30%, rgba(176,138,62,0.32), transparent),
     radial-gradient(ellipse 40% 45% at 85% 0%, rgba(243,229,195,0.16), transparent),
-    linear-gradient(165deg, var(--deep-2), var(--deep) 70%);
+    linear-gradient(168deg, #071f1a 0%, var(--deep-2) 42%, var(--deep) 78%, #061713 100%);
   color: var(--cream);
+}
+/* Gold-dust particle canvas (HeroParticles): sits behind the hero
+   grid (z-index 1) and the halo; purely decorative. */
+.hero-particles {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none;
 }
 .hero-grid {
   position: relative; z-index: 1;
@@ -1049,12 +1074,18 @@ main {
 .hero p { margin: 0 0 1.6rem; }
 .hero-actions { justify-content: flex-start; }
 .hero-visual { position: relative; justify-self: center; width: min(420px, 100%); animation: logo-float 7s ease-in-out infinite alternate; }
+/* Soft gold glow pooled behind the arch. */
+.hero-visual::before {
+  content: ''; position: absolute; inset: -14% -20%;
+  background: radial-gradient(ellipse at center, rgba(201,162,75,0.32), transparent 62%);
+  pointer-events: none;
+}
 .hero-arch {
   border: 1px solid rgba(176,138,62,0.7);
   border-radius: 999px 999px 24px 24px;
   padding: 0.7rem;
   background: rgba(243,229,195,0.06);
-  box-shadow: 0 30px 60px rgba(0,0,0,0.45);
+  box-shadow: 0 30px 60px rgba(0,0,0,0.45), 0 0 80px rgba(176,138,62,0.25);
 }
 .hero-arch img {
   display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover;
@@ -1109,6 +1140,15 @@ main {
 .hero-kicker { color: var(--gold); }
 .hero h1 { color: #fff8e8; }
 .hero .gold-word { color: var(--gold); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hero .gold-word {
+    background: linear-gradient(115deg, #e9cf9a 0%, var(--gold) 45%, #caa25e 70%, #f3e5c3 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+}
 .hero p { color: rgba(243,229,195,0.85); }
 .hero .btn-primary { background: var(--gold); color: var(--deep); }
 .hero .btn-primary:hover { background: var(--cream); }
@@ -1223,6 +1263,10 @@ main {
   .brand-latin { font-size: 0.58rem; letter-spacing: 0.22em; }
   .topbar { font-size: 0.76rem; }
   .hero-logo { width: 140px; }
+  /* The motion-redesign headline is longer than the old one; a step
+     down at phone widths keeps it to two balanced lines with the
+     copy column, slider and CTAs clear of each other. */
+  .hero h1 { font-size: clamp(2rem, 9.5vw, 2.6rem); }
   .benefits { grid-template-columns: repeat(2, 1fr); }
   .admin-brand { padding: 0.8rem 1rem; }
   .admin-brand img { width: 44px; }
