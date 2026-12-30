@@ -89,6 +89,13 @@ model Product {
   image50Url     String?
   image100Url    String?
   isActive       Boolean          @default(true)
+  // Store-wide admin discount for this product, in percent (0–90,
+  // validated at the admin API). 0 = no discount. When > 0 the public
+  // API serves the effective (rounded) price as priceToman and the
+  // original as compareAtToman, and orders charge the effective price —
+  // see products/product-rules.ts. The raw variant prices in the DB are
+  // never rewritten by a discount.
+  discountPercent Int             @default(0)
   isBestseller   Boolean          @default(false)
   isNew          Boolean          @default(false)
   // Explicit display order inside the «تازه‌ترین‌ها» row (1 = first).

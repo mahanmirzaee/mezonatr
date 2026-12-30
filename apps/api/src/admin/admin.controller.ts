@@ -10,9 +10,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { OrderStatus, ReviewStatus } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { AdminGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
+import { MAX_DISCOUNT_PERCENT } from '../products/product-rules';
 
 export class UpdateVariantDto {
   /**
@@ -39,6 +40,16 @@ export class UpdateOrderStatusDto {
 export class UpdateReviewStatusDto {
   @IsEnum(ReviewStatus)
   status!: ReviewStatus;
+}
+
+export class UpdateProductDiscountDto {
+  /** Whole percent, 0 (no discount) to 90. Applies to every variant. */
+  @IsInt({ message: 'درصد تخفیف باید یک عدد صحیح باشد' })
+  @Min(0, { message: 'درصد تخفیف نمی‌تواند منفی باشد' })
+  @Max(MAX_DISCOUNT_PERCENT, {
+    message: `درصد تخفیف نمی‌تواند بیشتر از ${MAX_DISCOUNT_PERCENT} باشد`,
+  })
+  discountPercent!: number;
 }
 
 /**
@@ -266,6 +277,28 @@ export class AdminController {
       });
     } catch {
       throw new NotFoundException('نظر پیدا نشد');
+    }
+  }
+
+  /**
+   * Set a product's store-wide discount percent. Only the percent is
+   * stored; effective prices are derived from it everywhere (public
+   * API, orders, JSON-LD) by products/product-rules.ts, so display and
+   * charge can never diverge. Setting 0 removes the discount.
+   */
+  @Patch('products/:id/discount')
+  async updateProductDiscount(
+    @Param('id') id: string,
+    @Body() dto: UpdateProductDiscountDto,
+  ) {
+    try {
+      return await this.prisma.product.update({
+        where: { id },
+        data: { discountPercent: dto.discountPercent },
+        include: { variants: { orderBy: { volumeMl: 'asc' } } },
+      });
+    } catch {
+      throw new NotFoundException('محصول پیدا نشد');
     }
   }
 
