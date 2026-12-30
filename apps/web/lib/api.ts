@@ -241,6 +241,44 @@ export async function fetchProduct(slug: string): Promise<ProductResult> {
   }
 }
 
+export interface PublicReview {
+  id: string;
+  rating: number;
+  body: string;
+  createdAt: string;
+  authorName: string;
+  isVerifiedPurchase: boolean;
+}
+
+export interface ProductReviewsData {
+  summary: { average: number; count: number };
+  items: PublicReview[];
+}
+
+/**
+ * Approved reviews for a product (the API returns APPROVED only).
+ * null = API unreachable/error, in which case callers omit the whole
+ * reviews block rather than showing anything invented.
+ */
+export async function fetchProductReviews(
+  slug: string,
+): Promise<ProductReviewsData | null> {
+  try {
+    const res = await fetch(
+      `${API_URL}/products/${encodeURIComponent(slug)}/reviews`,
+      { cache: 'no-store' },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as ProductReviewsData;
+    if (!data || typeof data.summary?.count !== 'number' || !Array.isArray(data.items)) {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export function formatPrice(priceToman: number | null | undefined): string {
   if (priceToman === null || priceToman === undefined) return 'قیمت به‌زودی';
   return `${priceToman.toLocaleString('fa-IR')} تومان`;

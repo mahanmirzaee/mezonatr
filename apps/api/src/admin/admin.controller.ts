@@ -9,7 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, ReviewStatus } from '@prisma/client';
 import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { AdminGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,6 +34,11 @@ export class UpdateVariantDto {
 export class UpdateOrderStatusDto {
   @IsEnum(OrderStatus)
   status!: OrderStatus;
+}
+
+export class UpdateReviewStatusDto {
+  @IsEnum(ReviewStatus)
+  status!: ReviewStatus;
 }
 
 /**
@@ -214,6 +219,54 @@ export class AdminController {
         include: { items: true },
       });
     });
+  }
+
+  /**
+   * Review moderation queue. Reviews are born PENDING and only become
+   * public (storefront + structured data) once approved here; rejected
+   * ones stay visible to the admin for the record. The status filter
+   * accepts one ReviewStatus; an unknown value is ignored (all rows),
+   * mirroring the orders list.
+   */
+  @Get('reviews')
+  async reviews(@Query('status') statusRaw?: string) {
+    const where: { status?: ReviewStatus } = {};
+    const status = statusRaw?.trim().toUpperCase();
+    if (status && Object.values(ReviewStatus).includes(status as ReviewStatus)) {
+      where.status = status as ReviewStatus;
+    }
+    const [total, items] = await Promise.all([
+      this.prisma.review.count({ where }),
+      this.prisma.review.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: {
+          product: { select: { nameFa: true, slug: true } },
+          user: { select: { name: true, email: true, phone: true } },
+        },
+      }),
+    ]);
+    return { items, total };
+  }
+
+  @Patch('reviews/:id/status')
+  async updateReviewStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateReviewStatusDto,
+  ) {
+    try {
+      return await this.prisma.review.update({
+        where: { id },
+        data: { status: dto.status },
+        include: {
+          product: { select: { nameFa: true, slug: true } },
+          user: { select: { name: true, email: true, phone: true } },
+        },
+      });
+    } catch {
+      throw new NotFoundException('نظر پیدا نشد');
+    }
   }
 
   @Patch('variants/:id')

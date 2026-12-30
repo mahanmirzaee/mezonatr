@@ -61,6 +61,18 @@ const structuredData = {
       alternateName: 'Mezon Atr — Maison de Parfum',
       url: siteUrl,
       logo: `${siteUrl}/brand/logo-full.png`,
+      // Site-wide default return policy (Mezon, 2026-12-30): 7-day
+      // returns on sealed, unopened items; free, by mail. The product
+      // pages repeat the same policy on each Offer.
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'IR',
+        returnPolicyCategory:
+          'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn',
+      },
     },
     {
       '@type': 'WebSite',
