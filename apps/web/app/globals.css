@@ -1845,6 +1845,11 @@ html, body { overflow-x: hidden; }
   max-width: 100%;
   scrollbar-width: thin;
   scrollbar-color: rgba(176, 138, 62, 0.55) transparent;
+  /* Vertical page scroll starting on a rail must pass through to the
+     page, and a horizontal rail flick must not chain into page
+     overscroll / back-forward navigation. */
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
 }
 .row-scroll::-webkit-scrollbar { height: 5px; width: 5px; }
 .row-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -2017,3 +2022,30 @@ html, body { overflow-x: hidden; }
 .discount-input-row { display: inline-flex; align-items: center; gap: 0.4rem; }
 .discount-input-row input { width: 4.2rem; text-align: center; }
 .discount-preview { display: block; color: var(--muted); margin-top: 0.35rem; line-height: 1.7; }
+
+/* ---------- Mobile scroll performance (homepage) ----------
+   Desktop is untouched; these rules only cut paint work that made
+   vertical scrolling hitch on phones:
+   - The sticky header carried a backdrop blur over a nearly opaque
+     gradient, so the blur repainted on every scroll frame for zero
+     visual difference. Off on small screens.
+   - Reveal transitions run shorter on small screens (RevealOnScroll
+     also skips per-card reveals there entirely).
+   - The category cards' permanent soft shadow is lightened.
+   Below-fold homepage product rows skip layout/paint until they near
+   the viewport (content-visibility); the rails inside keep their own
+   internal horizontal scrolling. */
+@media (max-width: 768px) {
+  .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  main .reveal-io { transition-duration: 0.45s; }
+  .category-card { box-shadow: 0 6px 16px rgba(33, 26, 19, 0.05); }
+}
+@supports (content-visibility: auto) {
+  main .home-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+  }
+}
