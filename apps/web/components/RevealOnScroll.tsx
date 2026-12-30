@@ -19,6 +19,13 @@ import { useEffect } from 'react';
  * nothing is hidden or animated at all; and once an element has
  * revealed, its reveal classes are removed again so hover transforms
  * and the row layout behave exactly as before.
+ *
+ * Mobile/touch runs in a lite mode: per-card reveals (up to six
+ * staggered cards per row, across six rows) made vertical scrolling
+ * hitch on mid-range phones — dozens of simultaneous transform/opacity
+ * transitions over large photos. On small screens or touch devices
+ * only the section heads and the whole non-row sections reveal; cards
+ * and category cards render static. Desktop behavior is unchanged.
  */
 export default function RevealOnScroll() {
   useEffect(() => {
@@ -28,6 +35,10 @@ export default function RevealOnScroll() {
     if (!root) return;
 
     document.documentElement.classList.add('io-reveal');
+
+    const lite =
+      window.matchMedia('(max-width: 768px)').matches ||
+      window.matchMedia('(hover: none)').matches;
 
     const targets: HTMLElement[] = [];
     const add = (el: HTMLElement, delay: number) => {
@@ -43,18 +54,22 @@ export default function RevealOnScroll() {
         // them untouched keeps them visible however the row is scrolled.
         const head = section.querySelector<HTMLElement>('.section-head');
         if (head) add(head, 0);
-        section
-          .querySelectorAll<HTMLElement>('.row-scroll .card')
-          .forEach((card, i) => {
-            if (i < 6) add(card, i * 70);
-          });
+        if (!lite) {
+          section
+            .querySelectorAll<HTMLElement>('.row-scroll .card')
+            .forEach((card, i) => {
+              if (i < 6) add(card, i * 70);
+            });
+        }
       } else {
         add(section, 0);
       }
     });
-    root
-      .querySelectorAll<HTMLElement>('.categories .category-card')
-      .forEach((card, i) => add(card, i * 90));
+    if (!lite) {
+      root
+        .querySelectorAll<HTMLElement>('.categories .category-card')
+        .forEach((card, i) => add(card, i * 90));
+    }
 
     const io = new IntersectionObserver(
       (entries) => {
