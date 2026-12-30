@@ -1209,6 +1209,9 @@ main .reveal-io.is-inview { opacity: 1; transform: none; }
 /* footer + support */
 .site-footer { background: linear-gradient(170deg, var(--deep-2), var(--deep)); color: rgba(243,229,195,0.82); border-top: 1px solid rgba(176,138,62,0.55); }
 .footer-logo { width: 170px; height: auto; margin-bottom: 0.6rem; }
+.footer-social { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; padding: 0.45rem 0.95rem; border: 1px solid rgba(176,138,62,0.55); border-radius: 999px; color: var(--gold); text-decoration: none; font-size: 0.9rem; transition: background 0.25s ease, border-color 0.25s ease; }
+.footer-social:hover { background: rgba(176,138,62,0.14); border-color: var(--gold); color: var(--gold); }
+.footer-social svg { width: 18px; height: 18px; flex: none; }
 .footer-grid nav a:hover { color: var(--gold); }
 .support-button { background: var(--deep); color: var(--cream); animation: support-pulse 2.6s ease-in-out infinite; }
 .support-button:hover { background: var(--gold); color: var(--deep); }

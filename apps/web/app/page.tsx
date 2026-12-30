@@ -11,6 +11,21 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
+  // Social shares of the homepage should carry the full store title and
+  // description, not the bare brand name the root layout defaults to.
+  openGraph: {
+    title: 'مزون عطر | عطر و ادکلن مردانه، زنانه و یونیسکس',
+    description:
+      'فروشگاه مزون عطر؛ عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل، با ارسال در تهران و شهرستان‌ها و اتومایزر هدیه برای خرید دو عطر.',
+    locale: 'fa_IR',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'مزون عطر | عطر و ادکلن مردانه، زنانه و یونیسکس',
+    description:
+      'عطر و ادکلن مردانه، زنانه و یونیسکس در حجم‌های ۵۰ و ۱۰۰ میل، با اتومایزر هدیه برای خرید دو عطر.',
+  },
 };
 
 function ProductRow({

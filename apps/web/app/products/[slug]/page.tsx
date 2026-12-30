@@ -182,6 +182,29 @@ export default async function ProductPage({
     }
   }
 
+  // Breadcrumb trail as structured data, mirroring the visible
+  // breadcrumb nav below (خانه → gender listing → this product) so
+  // Google can show the path under the result title.
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'خانه', item: `${siteUrl}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: `عطر ${GENDER_LABEL[product.gender]}`,
+        item: `${siteUrl}/products?gender=${product.gender}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.nameFa,
+        item: `${siteUrl}/products/${product.slug}`,
+      },
+    ],
+  };
+
   return (
     <>
       <script
@@ -190,6 +213,12 @@ export default async function ProductPage({
         // early (review fix); the JSON stays valid.
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c'),
         }}
       />
       <nav className="breadcrumb" aria-label="مسیر صفحه">

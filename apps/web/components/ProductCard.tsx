@@ -49,7 +49,12 @@ export default function ProductCard({ product }: { product: Product }) {
         >
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt={product.nameFa} loading="lazy" decoding="async" />
+            <img
+              src={image}
+              alt={`${product.nameFa} — عطر ${GENDER_LABEL[product.gender]}`}
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <span className="card-placeholder" aria-hidden="true">
               {product.nameEn}
