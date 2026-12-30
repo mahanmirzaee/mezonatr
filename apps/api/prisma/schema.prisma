@@ -48,6 +48,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   orders       Order[]
+  reviews      Review[]
   passwordResetCodes PasswordResetCode[]
 }
 
@@ -97,6 +98,7 @@ model Product {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   variants       ProductVariant[]
+  reviews        Review[]
 
   @@index([gender, isActive])
   @@index([scentFamily])
@@ -216,6 +218,38 @@ model EmailOutbox {
   updatedAt     DateTime          @updatedAt
 
   @@index([status, nextAttemptAt])
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/**
+ * Customer product review. Nothing is public until an admin approves
+ * it (status starts PENDING and every edit sends it back to PENDING),
+ * and the storefront's structured data only ever aggregates APPROVED
+ * rows — ratings are never seeded or invented. One review per customer
+ * per product: re-submitting edits the existing row. The verified flag
+ * is computed at submit time from a DELIVERED order of this customer
+ * that contains the product.
+ */
+model Review {
+  id                 String       @id @default(cuid())
+  productId          String
+  product            Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating             Int
+  body               String
+  status             ReviewStatus @default(PENDING)
+  isVerifiedPurchase Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([userId, productId])
+  @@index([productId, status, createdAt])
 }
 
 /**

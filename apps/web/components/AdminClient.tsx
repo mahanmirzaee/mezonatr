@@ -95,6 +95,30 @@ interface AdminOrdersPage {
   totalPages: number;
 }
 
+type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
+  PENDING: 'در انتظار بررسی',
+  APPROVED: 'تأییدشده',
+  REJECTED: 'ردشده',
+};
+
+interface AdminReview {
+  id: string;
+  rating: number;
+  body: string;
+  status: ReviewStatus;
+  isVerifiedPurchase: boolean;
+  createdAt: string;
+  product: { nameFa: string; slug: string };
+  user: { name: string | null; email: string | null; phone: string | null };
+}
+
+interface AdminReviewsPage {
+  items: AdminReview[];
+  total: number;
+}
+
 function OrdersTab() {
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -481,9 +505,162 @@ function ProductsTab() {
   );
 }
 
+function ReviewsTab() {
+  const [reviews, setReviews] = useState<AdminReview[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('PENDING');
+
+  const load = useCallback(async () => {
+    try {
+      const query = statusFilter ? `?status=${statusFilter}` : '';
+      const data = await adminFetch<AdminReviewsPage>(`/admin/reviews${query}`);
+      setReviews(data.items);
+      setTotal(data.total);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'خطا در بارگذاری نظرها');
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function setStatus(review: AdminReview, status: ReviewStatus) {
+    setNotice(null);
+    try {
+      await adminFetch(`/admin/reviews/${review.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setNotice(
+        status === 'APPROVED'
+          ? 'نظر تأیید شد و حالا در صفحه‌ی محصول نمایش داده می‌شود.'
+          : status === 'REJECTED'
+            ? 'نظر رد شد و نمایش داده نمی‌شود.'
+            : 'نظر به صف بررسی برگشت.',
+      );
+      void load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تغییر وضعیت نظر انجام نشد');
+    }
+  }
+
+  if (!reviews && !error) {
+    return <p className="empty-state">در حال بارگذاری نظرها…</p>;
+  }
+
+  return (
+    <div>
+      <div className="admin-controls">
+        <label className="field">
+          وضعیت نظرها
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="PENDING">در انتظار بررسی</option>
+            <option value="APPROVED">تأییدشده</option>
+            <option value="REJECTED">ردشده</option>
+            <option value="">همه</option>
+          </select>
+        </label>
+        <p className="admin-review-total">
+          {formatNumber(total)} نظر در این نما
+        </p>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="note-box" role="status">
+          {notice}
+        </p>
+      )}
+      {reviews && reviews.length === 0 && (
+        <p className="empty-state">نظری در این وضعیت نیست.</p>
+      )}
+      <div className="admin-review-list">
+        {(reviews ?? []).map((review) => (
+          <article key={review.id} className="admin-review-card">
+            <header>
+              <strong>{review.product.nameFa}</strong>
+              <span className="review-stars" aria-label={`امتیاز ${formatNumber(review.rating)} از ۵`}>
+                {'★'.repeat(review.rating)}
+                <span className="review-stars-off">
+                  {'★'.repeat(5 - review.rating)}
+                </span>
+              </span>
+              <span className={`status-pill status-${review.status.toLowerCase()}`}>
+                {REVIEW_STATUS_LABEL[review.status]}
+              </span>
+            </header>
+            <p>{review.body}</p>
+            <footer>
+              <span>
+                {review.user.name ?? 'بدون نام'}
+                {review.user.phone ? (
+                  <>
+                    {' · '}
+                    <span dir="ltr">{review.user.phone}</span>
+                  </>
+                ) : review.user.email ? (
+                  <>
+                    {' · '}
+                    <span dir="ltr">{review.user.email}</span>
+                  </>
+                ) : null}
+              </span>
+              {review.isVerifiedPurchase && (
+                <span className="verified-badge">✓ خرید تأییدشده</span>
+              )}
+              <time dateTime={review.createdAt}>
+                {new Date(review.createdAt).toLocaleDateString('fa-IR')}
+              </time>
+            </footer>
+            <div className="admin-review-actions">
+              {review.status !== 'APPROVED' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  onClick={() => void setStatus(review, 'APPROVED')}
+                >
+                  تأیید و انتشار
+                </button>
+              )}
+              {review.status !== 'REJECTED' && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  onClick={() => void setStatus(review, 'REJECTED')}
+                >
+                  رد کردن
+                </button>
+              )}
+              {review.status !== 'PENDING' && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  onClick={() => void setStatus(review, 'PENDING')}
+                >
+                  بازگشت به صف بررسی
+                </button>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminClient() {
   const { session, ready } = useStore();
-  const [tab, setTab] = useState<'orders' | 'products'>('orders');
+  const [tab, setTab] = useState<'orders' | 'products' | 'reviews'>('orders');
 
   if (!ready) return <p className="empty-state">در حال بارگذاری…</p>;
 
@@ -533,8 +710,23 @@ export default function AdminClient() {
         >
           قیمت و موجودی
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'reviews'}
+          className={tab === 'reviews' ? 'tab active' : 'tab'}
+          onClick={() => setTab('reviews')}
+        >
+          نظرات مشتریان
+        </button>
       </div>
-      {tab === 'orders' ? <OrdersTab /> : <ProductsTab />}
+      {tab === 'orders' ? (
+        <OrdersTab />
+      ) : tab === 'products' ? (
+        <ProductsTab />
+      ) : (
+        <ReviewsTab />
+      )}
     </div>
   );
 }
