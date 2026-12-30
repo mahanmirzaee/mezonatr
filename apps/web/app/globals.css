@@ -1818,3 +1818,172 @@ main .reveal-io.is-inview { opacity: 1; transform: none; }
   .review-card header time { margin-inline-start: 0; width: 100%; }
   .admin-review-card header .status-pill { margin-inline-start: 0; }
 }
+
+/* ---------- Homepage polish: overflow, rails, hero motion, card hover ---------- */
+
+/* The page itself must never scroll sideways. Root cause of the old
+   horizontal scrollbar: the hero's full-bleed breakout (width: 100vw +
+   calc(50% - 50vw) margins) is wider than the visible layout by exactly
+   the classic scrollbar's width on desktop, so the hero bled past the
+   edge (the left edge in RTL) and the document gained a horizontal
+   scrollbar. The hero keeps its edge-to-edge span — its overhang is the
+   scrollbar's own strip — and the document clips any horizontal
+   overflow instead of scrolling it. `clip` (not `hidden`) creates no
+   scroll container, so the sticky header keeps working; `hidden` is
+   the fallback for engines without clip. Everything else is contained
+   at its source: rails scroll internally (below), the marquee clips
+   its track, and the hero clips its halo/particles. */
+html, body { overflow-x: hidden; }
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
+}
+
+/* Product rails: scroll inside the rail only, with a thin, quiet gold
+   scrollbar instead of the thick native one (WebKit ignored the old
+   scrollbar-width-only rule and painted its full-size bar). */
+.row-scroll {
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(176, 138, 62, 0.55) transparent;
+}
+.row-scroll::-webkit-scrollbar { height: 5px; width: 5px; }
+.row-scroll::-webkit-scrollbar-track { background: transparent; }
+.row-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, rgba(176, 138, 62, 0.35), rgba(176, 138, 62, 0.65));
+  border-radius: 999px;
+}
+.row-scroll::-webkit-scrollbar-thumb:hover { background: rgba(176, 138, 62, 0.9); }
+
+/* Hero motion: the slide frame clips its photo, so the photo can turn
+   and zoom inside the frame without ever spilling over the arch.
+   The scroll tilt/parallax arrives as CSS variables from HeroSlider
+   (--hero-rot / --hero-shift); the Ken Burns zoom rides the separate
+   `scale` property so the two compose instead of fighting over
+   `transform`. Base scale 1.10 covers the frame corners at the
+   maximum ±3.5° tilt (a 3:4 photo needs ≈1.08). */
+.hero-slide { overflow: hidden; border-radius: 999px 999px 18px 18px; }
+.hero-slide img {
+  transform: rotate(var(--hero-rot, 0deg)) translateY(var(--hero-shift, 0px));
+  scale: 1.1;
+}
+.hero-slide.is-active img {
+  will-change: transform, scale;
+  animation: hero-kenburns 6s cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
+}
+@keyframes hero-kenburns {
+  from { scale: 1.1; }
+  to { scale: 1.18; }
+}
+
+/* Card hover layer (fine pointers only — touch keeps today's tap
+   behaviour exactly): the photo settles into a slow 1.08 zoom while a
+   deep-green glass layer rises over the photo with the fragrance
+   notes and a quick-view pill. The layer lives inside the product
+   link (clicks land on the link; pointer-events: none makes that
+   explicit), sits at z-index 1 so the badges and the wishlist button
+   (z-index 2) stay on top, and never touches the card body, so add to
+   cart / compare / volume controls work exactly as before. */
+.card-hover-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 2.4rem 1rem 0.95rem;
+  background: linear-gradient(
+    182deg,
+    rgba(7, 31, 26, 0) 26%,
+    rgba(7, 31, 26, 0.52) 58%,
+    rgba(7, 31, 26, 0.92) 100%
+  );
+  color: var(--cream);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition:
+    opacity 0.45s ease,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.6s;
+  pointer-events: none;
+}
+.card-hover-overlay > * {
+  opacity: 0;
+  transform: translateY(7px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cho-family {
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.cho-notes { display: grid; gap: 0.18rem; }
+.cho-note {
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: rgba(243, 229, 195, 0.94);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cho-note em {
+  font-style: normal;
+  color: var(--gold);
+  font-weight: 700;
+  margin-inline-end: 0.45rem;
+}
+.cho-cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.3rem;
+  padding: 0.28rem 0.95rem;
+  border: 1px solid rgba(201, 162, 75, 0.85);
+  border-radius: 999px;
+  background: rgba(201, 162, 75, 0.16);
+  color: var(--cream);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.cho-arrow { color: var(--gold); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (hover: hover) and (pointer: fine) {
+  .card-media img { transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+  .card:hover .card-media img,
+  .card:focus-within .card-media img { transform: scale(1.08); }
+  .card:hover .card-hover-overlay,
+  .card:focus-within .card-hover-overlay {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    backdrop-filter: blur(2.5px);
+    transition:
+      opacity 0.45s ease,
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s;
+  }
+  .card:hover .card-hover-overlay > *,
+  .card:focus-within .card-hover-overlay > * {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .card:hover .cho-family, .card:focus-within .cho-family { transition-delay: 0.05s; }
+  .card:hover .cho-notes, .card:focus-within .cho-notes { transition-delay: 0.11s; }
+  .card:hover .cho-cta, .card:focus-within .cho-cta { transition-delay: 0.17s; }
+  .card:hover .cho-arrow, .card:focus-within .cho-arrow { transform: translateX(-3px); }
+}
+
+/* Reduced motion wins over every effect in this section: no Ken
+   Burns, no scroll tilt, no card zoom, no overlay glide (the overlay
+   may still appear on hover, instantly). The HeroSlider script also
+   refuses to attach its scroll listener in this mode. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide img { animation: none !important; transform: none; scale: none; }
+  .card:hover .card-media img, .card:focus-within .card-media img { transform: none; }
+  .card-hover-overlay, .card-hover-overlay > *, .card-media img { transition: none !important; }
+}

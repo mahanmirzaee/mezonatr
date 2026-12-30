@@ -54,6 +54,40 @@ export default function ProductCard({ product }: { product: Product }) {
           )}
           {product.isNew && <span className="badge">جدید</span>}
           {product.isBestseller && <span className="badge badge-gold">پرفروش</span>}
+          {(product.notesTop || product.notesHeart || product.notesBase || product.notes) && (
+            <span className="card-hover-overlay" aria-hidden="true">
+              {product.scentFamily && (
+                <span className="cho-family">{product.scentFamily}</span>
+              )}
+              <span className="cho-notes">
+                {product.notesTop && (
+                  <span className="cho-note">
+                    <em>آغازین</em>
+                    {product.notesTop}
+                  </span>
+                )}
+                {product.notesHeart && (
+                  <span className="cho-note">
+                    <em>میانی</em>
+                    {product.notesHeart}
+                  </span>
+                )}
+                {product.notesBase && (
+                  <span className="cho-note">
+                    <em>پایانی</em>
+                    {product.notesBase}
+                  </span>
+                )}
+                {!product.notesTop && !product.notesHeart && !product.notesBase && product.notes && (
+                  <span className="cho-note">{product.notes}</span>
+                )}
+              </span>
+              <span className="cho-cta">
+                مشاهده محصول
+                <span className="cho-arrow">←</span>
+              </span>
+            </span>
+          )}
         </Link>
         <button
           type="button"
