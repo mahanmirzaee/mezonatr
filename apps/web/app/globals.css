@@ -2095,3 +2095,99 @@ html, body { overflow-x: hidden; }
     contain-intrinsic-size: auto 640px;
   }
 }
+
+/* ---------- Homepage brands («خانه‌های عطر») ---------- */
+.brands-home { margin: 2.5rem 0; }
+.brands-home-sub { color: var(--muted); margin: 0 0 1.1rem; max-width: 560px; }
+.brands-home-grid { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.brand-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 1.15rem;
+  border-radius: 999px;
+  background: linear-gradient(150deg, var(--deep-2), var(--deep));
+  color: var(--cream);
+  border: 1px solid rgba(176, 138, 62, 0.65);
+  font-weight: 700;
+  font-size: 0.98rem;
+  text-decoration: none;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.brand-pill:hover { background: var(--gold); color: var(--deep); transform: translateY(-2px); }
+
+/* ---------- Smarter finder: reasons, refinement chips, loved picker ---------- */
+.finder-result { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
+.finder-reason {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.9;
+  color: var(--muted);
+  background: #fff8e8;
+  border: 1px solid var(--gold-soft);
+  border-radius: 12px;
+  padding: 0.55rem 0.85rem;
+}
+.finder-reason strong { color: var(--gold-dark); }
+.finder-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 0 0 1.5rem;
+}
+.finder-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.45rem 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.finder-chip:hover { border-color: var(--gold); }
+.finder-chip.active { background: var(--deep); border-color: var(--gold); color: var(--cream); }
+.finder-loved { text-align: right; }
+.finder-search {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 0.85rem 1.1rem;
+  font: inherit;
+}
+.finder-search:focus { outline: 2px solid var(--gold-soft); border-color: var(--gold); }
+.finder-loved-list {
+  max-height: 330px;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+  padding-inline-end: 0.2rem;
+}
+.finder-loved-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.finder-loved-item small { color: var(--muted); font-weight: 400; white-space: nowrap; }
+.finder-loved-item.selected { border-color: var(--gold); background: #fff8e8; }
+.finder-loved-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.finder-selected { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.9rem 0 0; }
+.finder-step-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; justify-content: center; margin-top: 1.3rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-pill, .finder-chip, .finder-loved-item { transition: none; }
+  .brand-pill:hover { transform: none; }
+}
