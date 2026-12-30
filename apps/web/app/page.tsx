@@ -231,9 +231,25 @@ export default async function HomePage() {
               href={`/brands/${brand.slug}`}
               className="brand-pill"
             >
+              {brand.logo && brand.logoWide && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="brand-pill-logo"
+                  src={brand.logo}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                />
+              )}
               {brand.nameFa}
             </Link>
           ))}
+          <Link href="/brands/others" className="brand-pill">
+            <span className="brand-pill-star" aria-hidden="true">
+              ✦
+            </span>
+            سایر برندها
+          </Link>
         </div>
       </section>
 
