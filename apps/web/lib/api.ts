@@ -54,6 +54,12 @@ export interface Product {
   image100Url: string | null;
   isBestseller: boolean;
   isNew: boolean;
+  /**
+   * Admin-set discount percent (0–90). When > 0, variant priceToman is
+   * already the effective price the customer pays and compareAtToman
+   * holds the original — the API derives both from this one number.
+   */
+  discountPercent: number;
   /** Explicit order in the «تازه‌ترین‌ها» row (1 = first), if any. */
   newOrder?: number | null;
   /** ISO timestamp from the API; used for the home page's newest row. */

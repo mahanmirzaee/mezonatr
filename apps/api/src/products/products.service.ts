@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Gender, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { applyProductDiscount } from './product-rules';
 
 export interface ListProductsQuery {
   gender?: string;
@@ -181,14 +182,17 @@ export class ProductsService {
       orderBy,
     });
 
+    // Discounts rewrite prices BEFORE sorting, so price sorts compare
+    // the prices customers actually pay, not the original ones.
+    const priced = products.map((product) => applyProductDiscount(product));
     const ordered =
       sort === 'price-asc'
-        ? sortProductsByPrice(products, 'asc')
+        ? sortProductsByPrice(priced, 'asc')
         : sort === 'price-desc'
-          ? sortProductsByPrice(products, 'desc')
+          ? sortProductsByPrice(priced, 'desc')
           : sort === 'newest' || query.isNew === 'true'
-            ? sortByNewOrder(products)
-            : products;
+            ? sortByNewOrder(priced)
+            : priced;
     return paginate(ordered, query.page, query.limit).map(toPublicProduct);
   }
 
@@ -198,6 +202,6 @@ export class ProductsService {
       include: { variants: { orderBy: { volumeMl: 'asc' } } },
     });
     if (!product) throw new NotFoundException('این محصول پیدا نشد');
-    return toPublicProduct(product);
+    return toPublicProduct(applyProductDiscount(product));
   }
 }

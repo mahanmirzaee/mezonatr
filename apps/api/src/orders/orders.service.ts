@@ -9,6 +9,7 @@ import {
   MailOutboxService,
 } from '../notifications/mail-outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { effectivePriceToman } from '../products/product-rules';
 import { CreateOrderDto, TrackOrderDto } from './orders.dto';
 import {
   calculateTotals,
@@ -171,7 +172,13 @@ export class OrdersService {
       return {
         variant,
         quantity: item.quantity,
-        unitPriceToman: variant.priceToman,
+        // The customer pays the product's discounted price, exactly as
+        // displayed: the order snapshots the EFFECTIVE price (the null
+        // case already threw above). A discount code, when present,
+        // still applies on top via calculateTotals, as before.
+        unitPriceToman:
+          effectivePriceToman(variant.priceToman, variant.product.discountPercent) ??
+          variant.priceToman,
         packType: item.packType,
       };
     });

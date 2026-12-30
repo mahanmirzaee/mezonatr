@@ -42,6 +42,7 @@ export default function ProductDetail({ product }: { product: Product }) {
 
   const selected = sorted.find((variant) => variant.volumeMl === volume) ?? sorted[0];
   const priced = selected?.priceToman !== null && selected?.priceToman !== undefined;
+  const discounted = product.discountPercent > 0 && Boolean(selected?.compareAtToman);
   const inStock = selected?.inStock ?? false;
   const wished = inWishlist(product.slug);
   const compared = inCompare(product.slug);
@@ -187,11 +188,16 @@ export default function ProductDetail({ product }: { product: Product }) {
         </div>
 
         <p className="card-stock">{stockLabel(selected)}</p>
-        <p className="detail-price">
+        <p className={discounted ? 'detail-price has-discount' : 'detail-price'}>
           {priced && selected?.compareAtToman ? (
             <s className="compare-price">{formatPrice(selected.compareAtToman)}</s>
           ) : null}
           {formatPrice(selected?.priceToman ?? null)}
+          {discounted && (
+            <span className="discount-badge">
+              ٪{formatNumber(product.discountPercent)} تخفیف
+            </span>
+          )}
         </p>
 
         <div className="pack-row" role="radiogroup" aria-label="انتخاب نوع پک">
