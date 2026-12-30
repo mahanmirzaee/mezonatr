@@ -9,6 +9,7 @@ import {
   type Gender,
   type SortKey,
 } from '@/lib/api';
+import { brandPageFor } from '@/lib/brands';
 
 const TITLES: Record<string, string> = {
   MEN: 'عطر مردانه',
@@ -207,17 +208,30 @@ export default async function ProductsPage({
           <fieldset className="field brand-filter">
             <legend>برند</legend>
             <div className="brand-list">
-              {brandOptions.map((brand) => (
-                <label key={brand} className="brand-check">
-                  <input
-                    type="checkbox"
-                    name="brand"
-                    value={brand}
-                    defaultChecked={params.brands.includes(brand)}
-                  />
-                  {brand}
-                </label>
-              ))}
+              {brandOptions.map((brand) => {
+                const brandPage = brandPageFor(brand);
+                return (
+                  <div key={brand} className="brand-row">
+                    <label className="brand-check">
+                      <input
+                        type="checkbox"
+                        name="brand"
+                        value={brand}
+                        defaultChecked={params.brands.includes(brand)}
+                      />
+                      {brand}
+                    </label>
+                    {brandPage && (
+                      <Link
+                        href={`/brands/${brandPage.slug}`}
+                        className="brand-page-link"
+                      >
+                        صفحه‌ی برند
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </fieldset>
         )}

@@ -16,8 +16,10 @@ import {
   type Product,
 } from '@/lib/api';
 import { useStore, type PackType } from '@/lib/store';
+import { brandPageFor } from '@/lib/brands';
 
 export default function ProductDetail({ product }: { product: Product }) {
+  const brandPage = brandPageFor(product.brand);
   const { addToCart, toggleWishlist, inWishlist, toggleCompare, inCompare } =
     useStore();
   const sorted = [...product.variants].sort((a, b) => a.volumeMl - b.volumeMl);
@@ -166,7 +168,14 @@ export default function ProductDetail({ product }: { product: Product }) {
 
       <div className="detail-info">
         <p className="card-brand">
-          {product.brand} · {GENDER_LABEL[product.gender]}
+          {brandPage ? (
+            <Link href={`/brands/${brandPage.slug}`} className="brand-link">
+              {product.brand}
+            </Link>
+          ) : (
+            product.brand
+          )}{' '}
+          · {GENDER_LABEL[product.gender]}
           {product.concentration ? ` · ${product.concentration}` : ''}
         </p>
         <h1>{product.nameFa}</h1>

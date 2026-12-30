@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { fetchProducts } from '@/lib/api';
+import { BRAND_PAGES } from '@/lib/brands';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/products?gender=WOMEN`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/products?gender=UNISEX`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/finder`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/brands`, changeFrequency: 'weekly', priority: 0.7 },
+    ...BRAND_PAGES.map((brand) => ({
+      url: `${base}/brands/${brand.slug}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
+    })),
     ...productUrls,
   ];
 }

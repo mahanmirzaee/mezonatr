@@ -1423,6 +1423,49 @@ main .reveal-io.is-inview { opacity: 1; transform: none; }
   cursor: pointer;
 }
 .brand-check input { width: 1rem; height: 1rem; accent-color: var(--gold-dark); }
+.brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.brand-page-link {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-dark);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand-page-link:hover { text-decoration: underline; }
+
+/* Brand landing pages */
+.brand-intro {
+  max-width: 46rem;
+  margin: 0.4rem 0 1.4rem;
+  line-height: 2;
+  color: var(--ink);
+  font-size: 1.02rem;
+}
+.brand-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+}
+.brand-link:hover { color: var(--gold-dark); }
+.brand-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.4rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fffefa;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.brand-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+.brand-card-name { font-weight: 800; font-size: 1.08rem; color: var(--deep); }
+.brand-card-count { font-size: 0.85rem; color: var(--gold-dark); font-weight: 700; }
 
 .pagination {
   display: flex;
