@@ -2340,3 +2340,38 @@ html, body { overflow-x: hidden; }
   border-bottom: 2px solid var(--gold-soft);
 }
 .brand-group-count { font-size: 0.85rem; font-weight: 700; color: var(--gold-dark); }
+
+/* My orders (account) + admin reporting + mobile admin cards */
+.my-orders { margin-top: 2rem; display: grid; gap: 1rem; }
+.my-order-card, .admin-order-card, .admin-report-card {
+  background: var(--surface, #fffdf7); border: 1px solid rgba(176,141,62,.35);
+  border-radius: 18px; padding: 1rem 1.1rem; box-shadow: 0 8px 24px rgba(8,42,32,.08);
+}
+.my-order-card header, .admin-order-card header, .admin-report-card header {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
+}
+.my-order-card ul, .admin-order-card ul { margin: .6rem 0; padding-inline-start: 1.1rem; }
+.my-order-total { font-size: 1.05rem; }
+.admin-report { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.admin-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+.sales-chart { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: .5rem; overflow-x: auto; }
+.sales-bar-wrap { flex: 1 0 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.sales-bar { width: 70%; min-height: 3px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #c9a24b, #0b3d2e); }
+.sales-bar-wrap small { font-size: .62rem; white-space: nowrap; }
+.admin-rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.admin-rank-list li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed rgba(176,141,62,.3); padding-bottom: .35rem; }
+.stock-out { color: #b3261e; } .stock-low { color: #b26a00; }
+.admin-order-cards { display: none; }
+@media (max-width: 760px) {
+  .admin-orders-table { display: none; }
+  .admin-order-cards { display: grid; gap: 1rem; }
+  .admin-order-card .status-select { width: 100%; min-height: 44px; }
+  /* Products tab: table becomes stacked cards, no horizontal scroll */
+  .admin-table-wrap { overflow-x: visible; }
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; }
+  .admin-table thead { display: none; }
+  .admin-table tr { border: 1px solid rgba(176,141,62,.35); border-radius: 16px; padding: .8rem; margin-bottom: .9rem; background: var(--surface, #fffdf7); }
+  .admin-table td { border: none !important; padding: .35rem 0; }
+  .admin-table input, .admin-table select, .admin-table button { max-width: 100%; min-height: 42px; }
+  .admin-controls { display: grid; grid-template-columns: 1fr; }
+}

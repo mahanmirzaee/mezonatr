@@ -348,4 +348,43 @@ export class OrdersService {
       })),
     };
   }
+  /**
+   * Orders of the signed-in customer: orders attached to the account
+   * plus guest orders placed with the same email (case-insensitive),
+   * so a customer who bought as guest still sees the order after
+   * signing in with that email. Nobody else's order can match.
+   */
+  async mine(userId: string, email: string | null) {
+    const normalizedEmail = email?.trim().toLowerCase();
+    const orders = await this.prisma.order.findMany({
+      where: {
+        OR: [
+          { userId },
+          ...(normalizedEmail
+            ? [{ customerEmail: { equals: normalizedEmail, mode: 'insensitive' as const } }]
+            : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        items: { include: { variant: { include: { product: true } } } },
+      },
+    });
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      trackingCode: order.trackingCode,
+      status: order.status,
+      createdAt: order.createdAt,
+      totalToman: order.totalToman,
+      giftAtomizer: order.giftAtomizer,
+      items: order.items.map((item) => ({
+        nameFa: item.variant.product.nameFa,
+        volumeMl: item.variant.volumeMl,
+        quantity: item.quantity,
+        packType: item.packType,
+        unitPriceToman: item.unitPriceToman,
+      })),
+    }));
+  }
 }

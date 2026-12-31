@@ -55,6 +55,7 @@ interface AdminOrderItem {
 
 interface AdminOrder {
   id: string;
+  orderNumber?: string;
   createdAt: string;
   customerName: string;
   phone: string;
@@ -119,6 +120,74 @@ interface AdminReviewsPage {
   total: number;
 }
 
+
+interface AdminStats {
+  salesTodayToman: number; salesThisMonthToman: number; totalOrders: number;
+  pendingOrders: number; averageOrderToman: number;
+  last7Days: { date: string; salesToman: number; orders: number }[];
+  last30Days: { date: string; salesToman: number; orders: number }[];
+  bestsellers: { nameFa: string; quantity: number }[];
+  lowStock: { id: string; nameFa: string; volumeMl: number; stock: number }[];
+}
+
+function SalesChart({ days }: { days: AdminStats['last7Days'] }) {
+  const max = Math.max(1, ...days.map((d) => d.salesToman));
+  return (
+    <div className="sales-chart" role="img" aria-label="نمودار فروش روزانه">
+      {days.map((d) => (
+        <div key={d.date} className="sales-bar-wrap" title={`${new Date(d.date).toLocaleDateString('fa-IR')}: ${formatPrice(d.salesToman)}`}>
+          <div className="sales-bar" style={{ height: `${Math.max(3, (d.salesToman / max) * 100)}%` }} />
+          <small>{new Date(d.date).toLocaleDateString('fa-IR', { day: 'numeric', month: 'numeric' })}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StatsPanel() {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [range, setRange] = useState<7 | 30>(7);
+  useEffect(() => { adminFetch<AdminStats>('/admin/stats').then(setStats).catch(() => setStats(null)); }, []);
+  if (!stats) return null;
+  return (
+    <section className="admin-report" aria-label="گزارش فروش">
+      <div className="admin-stats">
+        <div className="admin-stat"><small>فروش امروز</small><strong>{formatPrice(stats.salesTodayToman)}</strong></div>
+        <div className="admin-stat"><small>فروش این ماه</small><strong>{formatPrice(stats.salesThisMonthToman)}</strong></div>
+        <div className="admin-stat"><small>همه‌ی سفارش‌ها</small><strong>{formatNumber(stats.totalOrders)}</strong></div>
+        <div className="admin-stat"><small>در انتظار</small><strong>{formatNumber(stats.pendingOrders)}</strong></div>
+        <div className="admin-stat"><small>میانگین مبلغ سفارش</small><strong>{formatPrice(stats.averageOrderToman)}</strong></div>
+      </div>
+      <div className="admin-report-grid">
+        <div className="admin-report-card">
+          <header><h3>فروش روزانه</h3>
+            <div>
+              <button type="button" className={`btn btn-small ${range === 7 ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setRange(7)}>۷ روز</button>
+              <button type="button" className={`btn btn-small ${range === 30 ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setRange(30)}>۳۰ روز</button>
+            </div>
+          </header>
+          <SalesChart days={range === 7 ? stats.last7Days : stats.last30Days} />
+        </div>
+        <div className="admin-report-card">
+          <h3>پرفروش‌ترین محصولات</h3>
+          {stats.bestsellers.length === 0 ? <p className="empty-state">هنوز فروشی ثبت نشده است.</p> : (
+            <ol className="admin-rank-list">{stats.bestsellers.map((b) => (
+              <li key={b.nameFa}><span>{b.nameFa}</span><strong>{formatNumber(b.quantity)} عدد</strong></li>))}
+            </ol>)}
+        </div>
+        <div className="admin-report-card">
+          <h3>هشدار موجودی</h3>
+          {stats.lowStock.length === 0 ? <p className="empty-state">موجودی همه‌ی مدل‌ها مناسب است.</p> : (
+            <ul className="admin-rank-list">{stats.lowStock.map((v) => (
+              <li key={v.id}><span>{v.nameFa} · {formatNumber(v.volumeMl)} میل</span>
+              <strong className={v.stock === 0 ? 'stock-out' : 'stock-low'}>{v.stock === 0 ? 'ناموجود' : `${formatNumber(v.stock)} عدد`}</strong></li>))}
+            </ul>)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OrdersTab() {
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,26 +197,24 @@ function OrdersTab() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const query = new URLSearchParams({
-        page: String(page),
-        pageSize: '20',
-      });
+      const query = new URLSearchParams({ page: String(page), pageSize: '20' });
       if (search.trim()) query.set('search', search.trim());
       if (statusFilter) query.set('status', statusFilter);
-      const data = await adminFetch<AdminOrdersPage>(
-        `/admin/orders?${query.toString()}`,
-      );
-      setOrders(data.items);
-      setTotal(data.total);
-      setTotalPages(data.totalPages);
-      setError(null);
+      if (cityFilter.trim()) query.set('city', cityFilter.trim());
+      if (fromDate) query.set('from', new Date(`${fromDate}T00:00:00`).toISOString());
+      if (toDate) query.set('to', new Date(`${toDate}T23:59:59`).toISOString());
+      const data = await adminFetch<AdminOrdersPage>(`/admin/orders?${query.toString()}`);
+      setOrders(data.items); setTotal(data.total); setTotalPages(data.totalPages); setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در بارگذاری سفارش‌ها');
     }
-  }, [page, search, statusFilter]);
+  }, [page, search, statusFilter, cityFilter, fromDate, toDate]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), search ? 350 : 0);
@@ -157,37 +224,47 @@ function OrdersTab() {
   async function changeStatus(order: AdminOrder, status: OrderStatus) {
     setNotice(null);
     try {
-      await adminFetch(`/admin/orders/${order.id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
-      setOrders((prev) =>
-        prev?.map((o) => (o.id === order.id ? { ...o, status } : o)) ?? prev,
-      );
+      await adminFetch(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      setOrders((prev) => prev?.map((o) => (o.id === order.id ? { ...o, status } : o)) ?? prev);
       setNotice('وضعیت سفارش به‌روز شد.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تغییر وضعیت انجام نشد');
     }
   }
 
-  if (!orders && !error) {
-    return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
+  async function exportCsv() {
+    try {
+      const all: AdminOrder[] = [];
+      let current = 1; let pages = 1;
+      do {
+        const query = new URLSearchParams({ page: String(current), pageSize: '100' });
+        if (search.trim()) query.set('search', search.trim());
+        if (statusFilter) query.set('status', statusFilter);
+        if (cityFilter.trim()) query.set('city', cityFilter.trim());
+        if (fromDate) query.set('from', new Date(`${fromDate}T00:00:00`).toISOString());
+        if (toDate) query.set('to', new Date(`${toDate}T23:59:59`).toISOString());
+        const data = await adminFetch<AdminOrdersPage>(`/admin/orders?${query.toString()}`);
+        all.push(...data.items); pages = data.totalPages; current += 1;
+      } while (current <= pages);
+      const esc = (v: string | number) => `"${String(v).replaceAll('"', '""')}"`;
+      const rows = [['تاریخ','شماره سفارش','مشتری','موبایل','شهر','آدرس','اقلام','مبلغ (تومان)','وضعیت'].join(',')];
+      for (const o of all) rows.push([
+        new Date(o.createdAt).toLocaleDateString('fa-IR'), o.orderNumber ?? o.id, o.customerName, o.phone, o.city, o.address,
+        o.items.map((i) => `${i.variant.product.nameFa} ${i.variant.volumeMl} میل × ${i.quantity}`).join(' + '),
+        o.totalToman, STATUS_LABEL[o.status],
+      ].map(esc).join(','));
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'mezonatr-orders.csv'; a.click();
+      URL.revokeObjectURL(url);
+    } catch { setError('خروجی گرفتن انجام نشد'); }
   }
 
-  const pendingCount = (orders ?? []).filter(
-    (o) => o.status === 'PENDING' || o.status === 'AWAITING_CARD_PAYMENT',
-  ).length;
-  const pageSales = (orders ?? [])
-    .filter((o) => o.status !== 'CANCELLED')
-    .reduce((sum, o) => sum + o.totalToman, 0);
+  if (!orders && !error) return <p className="empty-state">در حال بارگذاری سفارش‌ها…</p>;
 
   return (
     <div>
-      <div className="admin-stats">
-        <div className="admin-stat"><small>همه‌ی سفارش‌ها</small><strong>{formatNumber(total)}</strong></div>
-        <div className="admin-stat"><small>در انتظار در این صفحه</small><strong>{formatNumber(pendingCount)}</strong></div>
-        <div className="admin-stat"><small>فروش این صفحه</small><strong>{formatPrice(pageSales)}</strong></div>
-      </div>
+      <StatsPanel />
       <div className="admin-controls">
         <label className="field">
           جست‌وجوی سفارش
@@ -217,6 +294,16 @@ function OrdersTab() {
             ))}
           </select>
         </label>
+        <label className="field">شهر
+          <input value={cityFilter} onChange={(e) => { setCityFilter(e.target.value); setPage(1); }} placeholder="تهران…" />
+        </label>
+        <label className="field">از تاریخ
+          <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} />
+        </label>
+        <label className="field">تا تاریخ
+          <input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} />
+        </label>
+        <button type="button" className="btn btn-primary" onClick={() => void exportCsv()}>خروجی اکسل (CSV)</button>
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -231,7 +318,33 @@ function OrdersTab() {
             : 'هنوز سفارشی ثبت نشده است.'}
         </p>
       )}
-      <div className="admin-table-wrap">
+
+      <div className="admin-order-cards">
+        {(orders ?? []).map((order) => (
+          <article key={order.id} className="admin-order-card">
+            <header>
+              <span className={`status-pill status-${order.status.toLowerCase()}`}>{STATUS_LABEL[order.status]}</span>
+              <time>{new Date(order.createdAt).toLocaleDateString('fa-IR')}</time>
+            </header>
+            <p><strong>{order.customerName}</strong>{order.isGift ? ' 🎁 هدیه' : ''} · <span dir="ltr">{order.phone}</span></p>
+            <p>{order.city} — {order.address}</p>
+            {order.isGift && <p className="gift-block">گیرنده: {order.giftRecipientName ?? '—'} · {order.giftRecipientCity} — {order.giftRecipientAddress}</p>}
+            <ul>{order.items.map((item) => (
+              <li key={item.id}>{item.variant.product.nameFa} · {formatNumber(item.variant.volumeMl)} میل × {formatNumber(item.quantity)}{item.packType === 'GIFT' ? ' 🎁' : ''}</li>))}
+            </ul>
+            {order.giftAtomizer && <p><small>اتومایزر هدیه دارد</small></p>}
+            <p className="my-order-total">مبلغ: <strong>{formatPrice(order.totalToman)}</strong></p>
+            <label className="field">تغییر وضعیت
+              <select className="status-select" value={order.status} aria-label="وضعیت سفارش"
+                onChange={(event) => void changeStatus(order, event.target.value as OrderStatus)}>
+                {[order.status, ...ALLOWED_TRANSITIONS[order.status]].map((status) => (
+                  <option key={status} value={status}>{STATUS_LABEL[status]}</option>))}
+              </select>
+            </label>
+          </article>
+        ))}
+      </div>
+      <div className="admin-table-wrap admin-orders-table">
         <table className="admin-table">
           <thead>
             <tr>

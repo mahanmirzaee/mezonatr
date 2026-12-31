@@ -106,6 +106,9 @@ export class AdminController {
     @Query('status') statusRaw?: string,
     @Query('skip') skipRaw?: string,
     @Query('take') takeRaw?: string,
+    @Query('from') fromRaw?: string,
+    @Query('to') toRaw?: string,
+    @Query('city') cityRaw?: string,
   ) {
     const pageSize = Math.min(
       100,
@@ -126,6 +129,16 @@ export class AdminController {
     const status = statusRaw?.trim().toUpperCase();
     if (status && Object.values(OrderStatus).includes(status as OrderStatus)) {
       where.status = status;
+    }
+    const city = cityRaw?.trim();
+    if (city) where.city = { contains: city, mode: 'insensitive' as const };
+    const from = fromRaw ? new Date(fromRaw) : null;
+    const to = toRaw ? new Date(toRaw) : null;
+    if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
+      where.createdAt = {
+        ...(from && !Number.isNaN(from.getTime()) ? { gte: from } : {}),
+        ...(to && !Number.isNaN(to.getTime()) ? { lte: to } : {}),
+      };
     }
     const search = searchRaw?.trim();
     if (search) {
@@ -162,6 +175,62 @@ export class AdminController {
       page,
       pageSize,
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+
+  /**
+   * Real reporting numbers for the admin panel, computed from actual
+   * orders (cancelled excluded from sales) and variant stock.
+   * Sales days use Tehran time so «today» matches the shop's day.
+   */
+  @Get('stats')
+  async stats() {
+    const [orders, variants] = await Promise.all([
+      this.prisma.order.findMany({
+        select: {
+          status: true, totalToman: true, createdAt: true,
+          items: { select: { quantity: true, variant: { select: { volumeMl: true, product: { select: { nameFa: true } } } } } },
+        },
+      }),
+      this.prisma.productVariant.findMany({
+        where: { stock: { lte: 3 } },
+        orderBy: { stock: 'asc' },
+        take: 30,
+        select: { id: true, volumeMl: true, stock: true, product: { select: { nameFa: true } } },
+      }),
+    ]);
+    const tehranDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(d);
+    const now = new Date();
+    const today = tehranDay(now);
+    // Persian month start approximated by Tehran Gregorian month is wrong;
+    // compute Jalali year-month via fa-IR calendar for grouping instead.
+    const jalaliMonth = (d: Date) => new Intl.DateTimeFormat('fa-IR-u-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit' }).format(d);
+    const thisMonth = jalaliMonth(now);
+    const live = orders.filter((o) => o.status !== OrderStatus.CANCELLED);
+    const sum = (list: typeof live) => list.reduce((a, o) => a + o.totalToman, 0);
+    const days = (count: number) => Array.from({ length: count }, (_, i) => {
+      const d = new Date(now.getTime() - (count - 1 - i) * 86_400_000);
+      const key = tehranDay(d);
+      const dayOrders = live.filter((o) => tehranDay(o.createdAt) === key);
+      return { date: key, salesToman: sum(dayOrders), orders: dayOrders.length };
+    });
+    const best = new Map<string, { nameFa: string; quantity: number }>();
+    for (const o of live) for (const item of o.items) {
+      const name = item.variant.product.nameFa;
+      const cur = best.get(name) ?? { nameFa: name, quantity: 0 };
+      cur.quantity += item.quantity; best.set(name, cur);
+    }
+    return {
+      salesTodayToman: sum(live.filter((o) => tehranDay(o.createdAt) === today)),
+      salesThisMonthToman: sum(live.filter((o) => jalaliMonth(o.createdAt) === thisMonth)),
+      totalOrders: orders.length,
+      pendingOrders: orders.filter((o) => o.status === OrderStatus.PENDING || o.status === OrderStatus.AWAITING_CARD_PAYMENT).length,
+      averageOrderToman: live.length ? Math.round(sum(live) / live.length) : 0,
+      last7Days: days(7),
+      last30Days: days(30),
+      bestsellers: [...best.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 8),
+      lowStock: variants.map((v) => ({ id: v.id, nameFa: v.product.nameFa, volumeMl: v.volumeMl, stock: v.stock })),
     };
   }
 

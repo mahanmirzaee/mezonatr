@@ -1,7 +1,8 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
 import {
+  JwtAuthGuard,
   sessionToken,
   type AuthedRequest,
   type JwtPayload,
@@ -42,6 +43,13 @@ export class OrdersController {
    * all match one order. Tightly throttled because the order number is
    * short; the service answers one generic 404 for every mismatch.
    */
+  /** Signed-in customer's own orders (incl. guest orders by email). */
+  @UseGuards(JwtAuthGuard)
+  @Get('mine')
+  mine(@Req() req: AuthedRequest) {
+    return this.orders.mine(req.user!.sub, req.user!.email);
+  }
+
   @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @Post('track')
   track(@Body() dto: TrackOrderDto) {
