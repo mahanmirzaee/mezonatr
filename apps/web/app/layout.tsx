@@ -143,7 +143,48 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <Link href="/products?gender=UNISEX">عطر یونیسکس</Link>
                 <Link href="/finder">رایحه‌یاب</Link>
                 <Link href="/track-order">پیگیری سفارش</Link>
+                <Link href="/about">درباره ما</Link>
+                <Link href="/contact">تماس با ما</Link>
+                <Link href="/terms">قوانین و مقررات</Link>
+                <Link href="/shipping">ارسال و پرداخت</Link>
+                <Link href="/returns">شرایط بازگشت و مرجوعی</Link>
+                <Link href="/privacy">حریم خصوصی</Link>
               </nav>
+              <div className="footer-contact">
+                <p className="footer-contact-title">نشانی و پشتیبانی</p>
+                <address>
+                  تهران، شریعتی ـ سیدخندان، ضلع شمال شرقی پل سیدخندان، پلاک
+                  ۱۲۹۵
+                  <br />
+                  کد پستی: <span dir="ltr">1661614193</span>
+                </address>
+                <p>
+                  تلفن ثابت:{' '}
+                  <a href="tel:+982122866661" dir="ltr">
+                    021-22866661
+                  </a>
+                </p>
+                <p>
+                  پشتیبانی:{' '}
+                  <a href="tel:+989128125298" dir="ltr">
+                    0912 812 5298
+                  </a>
+                  {' · '}
+                  <a href="tel:+989352507750" dir="ltr">
+                    0935 250 7750
+                  </a>
+                  {' · '}
+                  <a href="tel:+989355031266" dir="ltr">
+                    0935 503 1266
+                  </a>
+                </p>
+                <p>
+                  ایمیل:{' '}
+                  <a href="mailto:mahanmirzaee11@gmail.com" dir="ltr">
+                    mahanmirzaee11@gmail.com
+                  </a>
+                </p>
+              </div>
               <div>
                 <p>در تهران پرداخت در محل و ارسال رایگان است.</p>
                 <p>

@@ -22,6 +22,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/products?gender=WOMEN`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/products?gender=UNISEX`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/finder`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/contact`, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${base}/about`, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${base}/terms`, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${base}/shipping`, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${base}/returns`, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${base}/privacy`, changeFrequency: 'yearly', priority: 0.5 },
     { url: `${base}/brands`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/brands/others`, changeFrequency: 'weekly', priority: 0.6 },
     ...BRAND_PAGES.map((brand) => ({
