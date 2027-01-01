@@ -2390,11 +2390,46 @@ html, body { overflow-x: hidden; }
    grid is sorted by catalog size) plus «سایر برندها» stay visible;
    every house remains one tap away on /brands. Desktop is untouched.
    The pills and the others-link are all <a> children of the grid, and
-   the others-link is always the last child. */
+   the others-link is always the last child.
+   On phones the flex row is replaced by a strict grid — equal-width
+   columns, one uniform tile height, the logo stacked over the Persian
+   name and both centered — so the nine visible tiles line up in neat
+   rows instead of ragged content-sized pills. Three columns on
+   larger phones/tablets, two on small phones, where the others-link
+   spans the full last row. */
 @media (max-width: 768px) {
+  .brands-home-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.55rem;
+  }
   .brands-home-grid .brand-pill:nth-of-type(n + 9):not(:last-child) {
     display: none;
   }
+  .brands-home-grid .brand-pill {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 64px;
+    padding: 0.55rem 0.25rem;
+    border-radius: 18px;
+    font-size: 0.88rem;
+    text-align: center;
+  }
+  .brands-home-grid .brand-pill-logo {
+    margin-inline-end: 0;
+    height: 17px;
+    max-width: 76px;
+  }
+  .brands-home-grid .brand-pill-logo-tall {
+    height: 27px;
+    max-width: 58px;
+  }
+  .brands-home-grid .brand-pill-star { margin-inline-end: 0; }
+}
+@media (max-width: 420px) {
+  .brands-home-grid { grid-template-columns: repeat(2, 1fr); }
+  .brands-home-grid .brand-pill:last-child { grid-column: 1 / -1; }
 }
 
 /* Admin visitor analytics note under the stat cards. */

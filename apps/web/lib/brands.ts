@@ -16,10 +16,10 @@ export interface BrandPageInfo {
   /** Latin display name, used in the /brands card band fallback. */
   nameEn: string;
   /**
-   * Self-hosted brand logo (real wordmark from Wikimedia Commons,
-   * recolored to the site's gold) under apps/web/public/brands/.
-   * Undefined for houses with no clean logo file on Commons — those
-   * keep an elegant text-only treatment.
+   * Self-hosted brand logo (the house's real wordmark/crest — from
+   * Wikimedia Commons or the brand's official assets — recolored to
+   * the site's gold) under apps/web/public/brands/. Every house in
+   * this registry has one.
    */
   logo?: string;
   /** True for wide wordmarks. Stacked/square marks (false) render
@@ -78,6 +78,8 @@ export const BRAND_PAGES: BrandPageInfo[] = [
     slug: 'parfums-de-marly',
     nameFa: 'پارفومز د مارلی',
     nameEn: 'Parfums de Marly',
+    logo: '/brands/parfums-de-marly.svg',
+    logoWide: false,
     catalogNames: ['پارفومز د مارلی'],
     intro:
       'پارفومز د مارلی شکوه دربار فرانسه‌ی سده‌ی هجدهم را به شیشه‌های امروزی آورده است؛ عطرهایی اشرافی، پرقدرت و ماندگار. لیتون با گرمای وانیلی و ادویه‌ای، دلینا با باغی از رز و لیچی، و پگاسوس با بادام و چوب صندل، هر یک روایتی از همان شکوه کلاسیک‌اند. منتخب عطرهای این خانه‌ی نیش را در مزون عطر ببینید.',
@@ -176,6 +178,8 @@ export const BRAND_PAGES: BrandPageInfo[] = [
     slug: 'casamorati',
     nameFa: 'کازاموراتی',
     nameEn: 'Casamorati',
+    logo: '/brands/casamorati.svg',
+    logoWide: false,
     catalogNames: ['کازاموراتی'],
     intro:
       'کازاموراتی، خط وینتیج خانه‌ی نیش زرژوف، عطرسازی ایتالیای اواخر سده‌ی نوزدهم را با همان شکوه قدیمی زنده کرده است. مفیستو با مرکبات و اسطوخودوسش تمیزی کلاسیک ایتالیایی است و لیرا شیرینی وانیلی و کاراملیِ یک دسر اشرافی را دارد. منتخب عطرهای کازاموراتی در مزون عطر پیش روی شماست.',
@@ -204,6 +208,8 @@ export const BRAND_PAGES: BrandPageInfo[] = [
     slug: 'mugler',
     nameFa: 'موگلر',
     nameEn: 'Mugler',
+    logo: '/brands/mugler.svg',
+    logoWide: true,
     catalogNames: ['موگلر'],
     intro:
       'موگلر هیچ‌وقت راه میانه را انتخاب نکرده است؛ یا عاشقش می‌شوید یا فراموشش نمی‌کنید. آنجل با شیرینی گورماندش یک سبک تازه آفرید و الین با یاس و کهربایش حضوری مغناطیسی و دیگرجهانی دارد. منتخب عطرهای موگلر را در مزون عطر ببینید.',
@@ -212,6 +218,8 @@ export const BRAND_PAGES: BrandPageInfo[] = [
     slug: 'lacoste',
     nameFa: 'لاگوست',
     nameEn: 'Lacoste',
+    logo: '/brands/lacoste.svg',
+    logoWide: true,
     catalogNames: ['لاگوست'],
     intro:
       'لاگوست روح ورزشی شیک فرانسوی است؛ راحت، تمیز و همیشه آراسته، مثل پولوشرت نمادینش. از قرمز ادویه‌ای مجموعه‌ی L.12.12 تا اسنشیالِ سبز و چوبی، عطرهای این خانه همراه سبک و بی‌دردسر روزهای فعال‌اند. گزیده‌ی عطرهای لاگوست در مزون عطر اینجاست.',
