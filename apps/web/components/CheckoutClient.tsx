@@ -30,6 +30,17 @@ export default function CheckoutClient() {
   const [giftMessage, setGiftMessage] = useState('');
   const [giftShowSenderName, setGiftShowSenderName] = useState(true);
   const [discountCode, setDiscountCode] = useState('');
+  // A code only counts once «اعمال کد» has validated it against the
+  // API; the applied snapshot (code + تومان value for THIS basket) is
+  // what the summary shows and what the order submits. Editing the
+  // input clears it, so a stale validation can never ride along.
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountToman: number;
+  } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponMessage, setCouponMessage] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +111,44 @@ export default function CheckoutClient() {
     );
   }
 
+  async function applyCoupon() {
+    const code = discountCode.trim();
+    setCouponMessage(null);
+    setCouponError(null);
+    if (!code) {
+      setCouponError('کد تخفیف را وارد کنید.');
+      return;
+    }
+    setCouponBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/orders/validate-coupon`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotalToman: cartSubtotal }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        code?: string;
+        discountToman?: number;
+        message?: string | string[];
+      } | null;
+      if (!res.ok || typeof data?.discountToman !== 'number') {
+        const message = Array.isArray(data?.message)
+          ? data.message.join('، ')
+          : data?.message;
+        setCouponError(message ?? 'کد تخفیف معتبر نیست.');
+        return;
+      }
+      setAppliedCoupon({ code: data.code ?? code, discountToman: data.discountToman });
+      setCouponMessage(
+        `کد تخفیف اعمال شد: ${formatPrice(data.discountToman)} از سفارش شما کم می‌شود.`,
+      );
+    } catch {
+      setCouponError('ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.');
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -117,7 +166,7 @@ export default function CheckoutClient() {
           phone: phone.trim(),
           city: city.trim(),
           address: address.trim(),
-          ...(discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
+          ...(appliedCoupon ? { discountCode: appliedCoupon.code } : {}),
           ...(email.trim() ? { email: email.trim() } : {}),
           ...(hasGiftItems
             ? {
@@ -323,14 +372,42 @@ export default function CheckoutClient() {
               </div>
             </div>
           )}
-          <label className="field">
-            کد تخفیف (اختیاری)
-            <input
-              maxLength={40}
-              value={discountCode}
-              onChange={(event) => setDiscountCode(event.target.value)}
-            />
-          </label>
+          <div className="field">
+            <label htmlFor="checkout-discount-code">کد تخفیف (اختیاری)</label>
+            <span className="coupon-row">
+              <input
+                id="checkout-discount-code"
+                maxLength={40}
+                dir="ltr"
+                value={discountCode}
+                onChange={(event) => {
+                  setDiscountCode(event.target.value);
+                  setAppliedCoupon(null);
+                  setCouponMessage(null);
+                  setCouponError(null);
+                }}
+                placeholder="OFF10"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => void applyCoupon()}
+                disabled={couponBusy}
+              >
+                {couponBusy ? 'در حال بررسی…' : 'اعمال کد'}
+              </button>
+            </span>
+            {couponMessage && (
+              <small className="form-ok" role="status">
+                {couponMessage}
+              </small>
+            )}
+            {couponError && (
+              <small className="form-error" role="alert">
+                {couponError}
+              </small>
+            )}
+          </div>
           {error && (
             <p className="form-error" role="alert">
               {error}
@@ -359,9 +436,23 @@ export default function CheckoutClient() {
             <span>رایگان</span>
           </p>
         )}
+        {appliedCoupon && (
+          <>
+            <p className="summary-row">
+              <span>جمع سبد</span>
+              <span>{formatPrice(cartSubtotal)}</span>
+            </p>
+            <p className="summary-row gift-text">
+              <span>تخفیف کد «{appliedCoupon.code}»</span>
+              <span>− {formatPrice(appliedCoupon.discountToman)}</span>
+            </p>
+          </>
+        )}
         <p className="summary-row summary-total">
-          <span>جمع سبد</span>
-          <span>{formatPrice(cartSubtotal)}</span>
+          <span>{appliedCoupon ? 'مبلغ قابل پرداخت' : 'جمع سبد'}</span>
+          <span>
+            {formatPrice(cartSubtotal - (appliedCoupon?.discountToman ?? 0))}
+          </span>
         </p>
         <p className="summary-note">
           {isTehran

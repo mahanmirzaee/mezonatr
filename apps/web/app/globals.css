@@ -316,9 +316,9 @@ main .reveal-io.is-inview { opacity: 1; transform: none; }
 .form-ok { color: var(--ok); }
 .form-ok a { text-decoration: underline; }
 
-.tabs { display: flex; gap: 0.5rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .tab {
-  flex: 1;
+  flex: 1 1 30%;
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 999px;
@@ -1474,9 +1474,9 @@ main .reveal-io.is-inview { opacity: 1; transform: none; }
   padding: 0.8rem 1rem;
   background: linear-gradient(150deg, var(--deep-2), var(--deep));
 }
-.brand-card-logo { height: 26px; width: auto; max-width: 82%; }
+.brand-card-logo { height: 26px; width: auto; max-width: 82%; object-fit: contain; }
 .brand-card-logo-tall { height: 44px; }
-.brand-card-latin { color: var(--cream); letter-spacing: 0.22em; font-size: 1.02rem; }
+.brand-card-latin { color: var(--cream); letter-spacing: 0.22em; font-size: 1.02rem; text-align: center; overflow-wrap: anywhere; }
 .brand-card-body {
   display: flex;
   flex-direction: column;
@@ -2324,7 +2324,11 @@ html, body { overflow-x: hidden; }
 }
 
 /* ---------- Brand logos on homepage pills + other-brands groups ---------- */
-.brand-pill-logo { height: 20px; width: auto; max-width: 92px; margin-inline-end: 0.55rem; }
+.brand-pill-logo { height: 20px; width: auto; max-width: 92px; margin-inline-end: 0.55rem; object-fit: contain; }
+/* Stacked/square marks (Amouage, Dunhill, Gucci) get height instead of
+   width on the pills, so they read at the same visual weight as the
+   wide wordmarks next to them. */
+.brand-pill-logo-tall { height: 30px; max-width: 64px; }
 .brand-pill-star { color: var(--gold); margin-inline-end: 0.45rem; }
 .brand-pill:hover .brand-pill-star { color: var(--deep); }
 .brand-group { margin: 2.4rem 0; }
@@ -2366,12 +2370,95 @@ html, body { overflow-x: hidden; }
   .admin-orders-table { display: none; }
   .admin-order-cards { display: grid; gap: 1rem; }
   .admin-order-card .status-select { width: 100%; min-height: 44px; }
-  /* Products tab: table becomes stacked cards, no horizontal scroll */
+  /* Products tab: table becomes stacked cards, no horizontal scroll.
+     min-width must go too: the desktop 640px floor would otherwise
+     keep the block table 640px wide inside a phone-width wrap. */
   .admin-table-wrap { overflow-x: visible; }
-  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; }
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; min-width: 0; }
   .admin-table thead { display: none; }
   .admin-table tr { border: 1px solid rgba(176,141,62,.35); border-radius: 16px; padding: .8rem; margin-bottom: .9rem; background: var(--surface, #fffdf7); }
   .admin-table td { border: none !important; padding: .35rem 0; }
   .admin-table input, .admin-table select, .admin-table button { max-width: 100%; min-height: 42px; }
   .admin-controls { display: grid; grid-template-columns: 1fr; }
+}
+
+/* ---------- Batch: coupons, customers, analytics, brand groups,
+   manual out-of-stock + responsive audit fixes ---------- */
+
+/* Homepage brand pills on phones: the full house list wraps into a
+   long, uneven block at 360–390px, so only the top eight houses (the
+   grid is sorted by catalog size) plus «سایر برندها» stay visible;
+   every house remains one tap away on /brands. Desktop is untouched.
+   The pills and the others-link are all <a> children of the grid, and
+   the others-link is always the last child. */
+@media (max-width: 768px) {
+  .brands-home-grid .brand-pill:nth-of-type(n + 9):not(:last-child) {
+    display: none;
+  }
+}
+
+/* Admin visitor analytics note under the stat cards. */
+.analytics-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.9;
+}
+
+/* Admin price/stock tab: one collapsible section per brand. */
+.admin-brand-group { margin-bottom: 1.4rem; }
+.admin-brand-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.55rem 0.2rem;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--gold-soft);
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--deep);
+  cursor: pointer;
+  text-align: right;
+}
+.admin-brand-group-head small { color: var(--gold-dark); font-weight: 700; white-space: nowrap; }
+.admin-brand-group .admin-table-wrap { margin-top: 0.7rem; }
+
+/* Manual «ناموجود» toggle cell (products tab). */
+.oos-cell { min-width: 7.5rem; display: grid; gap: 0.3rem; }
+.oos-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.oos-toggle input { width: 1.15rem; height: 1.15rem; accent-color: var(--danger); }
+
+/* Checkout «اعمال کد» row: input + apply button on one line. */
+.coupon-row { display: flex; gap: 0.6rem; align-items: stretch; }
+.coupon-row input { flex: 1; min-width: 0; }
+.coupon-row .btn { white-space: nowrap; }
+
+/* Admin coupon list actions. */
+.coupon-actions { display: inline-flex; gap: 0.4rem; flex-wrap: wrap; }
+.coupon-form { align-items: end; }
+.coupon-form .btn { min-height: 44px; }
+
+/* Responsive audit fixes (360 / 390 / 768 / 1280):
+   - Long Latin brand names in the /brands card band shrink a step on
+     phones so the letter-spaced wordmark never touches the edges.
+   - Finder loved-perfume rows let the brand note wrap under the name
+     instead of forcing the row wider than the screen.
+   - The coupon row stacks on very narrow screens so the apply button
+     keeps a tappable width. */
+@media (max-width: 480px) {
+  .brand-card-latin { font-size: 0.88rem; letter-spacing: 0.14em; }
+  .finder-loved-item { flex-wrap: wrap; }
+  .finder-loved-item small { white-space: normal; }
+  .coupon-row { flex-direction: column; }
+  .coupon-row .btn { width: 100%; }
 }

@@ -116,6 +116,24 @@ export class CreateOrderDto {
 }
 
 /**
+ * «اعمال کد» preview at checkout: the code plus the basket subtotal
+ * as the client sees it. The answer is advisory (order creation
+ * re-validates from server-side prices), so the subtotal is only
+ * shape-checked and clamped again in the service.
+ */
+export class ValidateCouponDto {
+  @IsString()
+  @MaxLength(40)
+  code!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000_000)
+  subtotalToman?: number;
+}
+
+/**
  * Order-tracking lookup: order number and tracking code must match
  * the same order (owner decision 2026-12-28: two fields are enough —
  * the 12-character tracking code is the unguessable secret and the

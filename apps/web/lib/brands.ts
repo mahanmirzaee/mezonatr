@@ -22,8 +22,10 @@ export interface BrandPageInfo {
    * keep an elegant text-only treatment.
    */
   logo?: string;
-  /** True when the logo is a wide wordmark that also fits the small
-   *  homepage pills; stacked/square marks appear on /brands cards only. */
+  /** True for wide wordmarks. Stacked/square marks (false) render
+   *  taller: on /brands cards via .brand-card-logo-tall and on the
+   *  homepage pills via .brand-pill-logo-tall — every house with a
+   *  logo file shows it in both places. */
   logoWide?: boolean;
   /** Exact catalog `brand` values belonging to this house. */
   catalogNames: string[];

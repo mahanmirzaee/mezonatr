@@ -60,6 +60,12 @@ export interface Product {
    * holds the original — the API derives both from this one number.
    */
   discountPercent: number;
+  /**
+   * The admin's manual «ناموجود» switch. When true, every variant's
+   * stockStatus already reads OUT_OF_STOCK in this payload; the flag
+   * itself is only rendered by the admin panel (the toggle).
+   */
+  manualOutOfStock?: boolean;
   /** Explicit order in the «تازه‌ترین‌ها» row (1 = first), if any. */
   newOrder?: number | null;
   /** ISO timestamp from the API; used for the home page's newest row. */

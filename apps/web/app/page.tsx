@@ -5,7 +5,7 @@ import HeroSlider, { type HeroSlide } from '@/components/HeroSlider';
 import ProductCard from '@/components/ProductCard';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import { currentSeasonFa, fetchProducts, includesFa, type Product } from '@/lib/api';
-import { BRAND_PAGES } from '@/lib/brands';
+import { BRAND_PAGES, brandPageFor } from '@/lib/brands';
 
 // Always render against the live catalog (prices/stock change in admin).
 export const dynamic = 'force-dynamic';
@@ -93,6 +93,20 @@ export default async function HomePage() {
   };
   const apiDown = !catalog.ok;
   const catalogEmpty = !apiDown && all.length === 0;
+
+  // Homepage brand pills are ordered by how much of each house the
+  // catalog actually carries (biggest houses first), not by the
+  // registry order — the same counts the /brands page displays. On
+  // mobile the grid shows only the first eight plus «سایر برندها»
+  // (CSS), so this order also decides what a phone visitor sees.
+  const brandCounts = new Map<string, number>();
+  for (const product of all) {
+    const page = brandPageFor(product.brand);
+    if (page) brandCounts.set(page.slug, (brandCounts.get(page.slug) ?? 0) + 1);
+  }
+  const sortedBrands = [...BRAND_PAGES].sort(
+    (a, b) => (brandCounts.get(b.slug) ?? 0) - (brandCounts.get(a.slug) ?? 0),
+  );
 
   // Hero slider picks, from the same live catalog: the bestseller of each
   // gender, then one bestseller per season. Bestsellers win over the rest
@@ -225,16 +239,20 @@ export default async function HomePage() {
           دارد. خانه‌ی محبوب‌تان را انتخاب کنید.
         </p>
         <div className="brands-home-grid">
-          {BRAND_PAGES.map((brand) => (
+          {sortedBrands.map((brand) => (
             <Link
               key={brand.slug}
               href={`/brands/${brand.slug}`}
               className="brand-pill"
             >
-              {brand.logo && brand.logoWide && (
+              {brand.logo && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  className="brand-pill-logo"
+                  className={
+                    brand.logoWide
+                      ? 'brand-pill-logo'
+                      : 'brand-pill-logo brand-pill-logo-tall'
+                  }
                   src={brand.logo}
                   alt=""
                   aria-hidden="true"
