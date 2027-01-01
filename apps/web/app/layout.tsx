@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import BackToTop from '@/components/BackToTop';
 import Header from '@/components/Header';
+import PageviewBeacon from '@/components/PageviewBeacon';
 import SupportWidget from '@/components/SupportWidget';
 import { StoreProvider } from '@/lib/store';
 // Self-hosted fonts (no CDN): Vazirmatn variable for Persian UI,
@@ -158,6 +159,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </footer>
           <SupportWidget />
           <BackToTop />
+          <PageviewBeacon />
         </StoreProvider>
         <script
           type="application/ld+json"

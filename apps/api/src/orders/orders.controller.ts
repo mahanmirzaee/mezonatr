@@ -7,7 +7,7 @@ import {
   type AuthedRequest,
   type JwtPayload,
 } from '../auth/jwt-auth.guard';
-import { CreateOrderDto, TrackOrderDto } from './orders.dto';
+import { CreateOrderDto, TrackOrderDto, ValidateCouponDto } from './orders.dto';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
@@ -54,5 +54,17 @@ export class OrdersController {
   @Post('track')
   track(@Body() dto: TrackOrderDto) {
     return this.orders.track(dto);
+  }
+
+  /**
+   * «اعمال کد» at checkout: validates a discount code and previews
+   * its تومان value. Throttled so the endpoint cannot be used to
+   * brute-force code names; missing and deactivated codes share one
+   * generic error either way.
+   */
+  @Throttle({ default: { limit: 30, ttl: 3_600_000 } })
+  @Post('validate-coupon')
+  validateCoupon(@Body() dto: ValidateCouponDto) {
+    return this.orders.validateCoupon(dto.code, dto.subtotalToman);
   }
 }

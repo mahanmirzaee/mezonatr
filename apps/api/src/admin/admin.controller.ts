@@ -2,15 +2,30 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
+  Optional,
   Param,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { OrderStatus, ReviewStatus } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { DiscountCodeType, OrderStatus, ReviewStatus } from '@prisma/client';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { AdminGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { MAX_DISCOUNT_PERCENT } from '../products/product-rules';
@@ -52,6 +67,59 @@ export class UpdateProductDiscountDto {
   discountPercent!: number;
 }
 
+export class UpdateOutOfStockDto {
+  /** The manual «ناموجود» switch for the whole product. */
+  @IsBoolean({ message: 'وضعیت ناموجود باید مشخص باشد' })
+  manualOutOfStock!: boolean;
+}
+
+export class CreateDiscountCodeDto {
+  /**
+   * The code customers type at checkout. Latin letters, digits, dash
+   * and underscore only, so it survives being read aloud or retyped
+   * from a screenshot; lookup is an exact match after trimming.
+   */
+  @IsString()
+  @MinLength(3, { message: 'کد تخفیف باید دست‌کم ۳ نویسه باشد' })
+  @MaxLength(40)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: 'کد تخفیف فقط می‌تواند حرف و عدد لاتین، خط تیره و زیرخط باشد',
+  })
+  code!: string;
+
+  @IsEnum(DiscountCodeType, { message: 'نوع کد تخفیف معتبر نیست' })
+  type!: DiscountCodeType;
+
+  /**
+   * PERCENT: a whole percent (1–90, checked in the handler because the
+   * range depends on the type). FIXED: a تومان amount (≥ ۱۰۰۰).
+   */
+  @IsInt({ message: 'مقدار کد تخفیف باید یک عدد صحیح باشد' })
+  @Min(1, { message: 'مقدار کد تخفیف باید بیشتر از صفر باشد' })
+  value!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'حداقل مبلغ سفارش باید بیشتر از صفر باشد' })
+  minOrderToman?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'سقف استفاده باید دست‌کم ۱ باشد' })
+  maxUses?: number | null;
+
+  /** ISO date string; null/absent = no expiry. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  expiresAt?: string | null;
+}
+
+export class UpdateDiscountCodeDto {
+  @IsBoolean({ message: 'وضعیت فعال‌بودن باید مشخص باشد' })
+  isActive!: boolean;
+}
+
 /**
  * Allowed order-status transitions. Anything not listed is rejected, so a
  * delivered order cannot jump back to «در انتظار» and a cancelled order is
@@ -83,6 +151,61 @@ export function isTransitionAllowed(from: OrderStatus, to: OrderStatus): boolean
   return from === to || ALLOWED_ORDER_TRANSITIONS[from].includes(to);
 }
 
+export interface CustomerOrderRow {
+  userId: string | null;
+  customerName: string;
+  phone: string;
+  customerEmail: string | null;
+  totalToman: number;
+  createdAt: Date;
+}
+
+export interface CustomerSummary {
+  key: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  ordersCount: number;
+  totalSpentToman: number;
+  lastOrderAt: Date;
+}
+
+/**
+ * Group orders into customers for the admin «مشتری‌ها» list. Identity
+ * is the account when the order carries one, otherwise the phone
+ * number (guest checkout always requires it). Rows must arrive
+ * newest-first: the first row seen for a customer supplies the
+ * display name/contact and the last-order date. Pure and exported so
+ * the grouping is unit-tested without a database.
+ */
+export function aggregateCustomers(
+  orders: CustomerOrderRow[],
+  limit = 200,
+): CustomerSummary[] {
+  const byKey = new Map<string, CustomerSummary>();
+  for (const order of orders) {
+    const key = order.userId ? `user:${order.userId}` : `phone:${order.phone}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.ordersCount += 1;
+      existing.totalSpentToman += order.totalToman;
+    } else {
+      byKey.set(key, {
+        key,
+        name: order.customerName,
+        phone: order.phone,
+        email: order.customerEmail,
+        ordersCount: 1,
+        totalSpentToman: order.totalToman,
+        lastOrderAt: order.createdAt,
+      });
+    }
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.totalSpentToman - a.totalSpentToman)
+    .slice(0, limit);
+}
+
 /**
  * Admin endpoints for prices, stock and orders. The admin panel in the
  * web app (apps/web/app/admin) is built on these; the guard is real and
@@ -91,7 +214,13 @@ export function isTransitionAllowed(from: OrderStatus, to: OrderStatus): boolean
 @Controller('admin')
 @UseGuards(AdminGuard)
 export class AdminController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Optional so unit tests can construct the controller with Prisma
+    // only; the module always provides it in the real app.
+    @Optional()
+    private readonly analytics?: AnalyticsService,
+  ) {}
 
   /**
    * Paginated, searchable order list (no longer just the last 100).
@@ -388,6 +517,143 @@ export class AdminController {
       });
     } catch {
       throw new NotFoundException('حجم محصول پیدا نشد');
+    }
+  }
+
+  /**
+   * The manual «ناموجود» switch for a whole product. The public API
+   * derives every variant's stockStatus from this flag and order
+   * creation rejects the product while it is on — the stored stock
+   * counts are left untouched, so unticking restores the exact
+   * previous availability.
+   */
+  @Patch('products/:id/out-of-stock')
+  async updateOutOfStock(
+    @Param('id') id: string,
+    @Body() dto: UpdateOutOfStockDto,
+  ) {
+    try {
+      return await this.prisma.product.update({
+        where: { id },
+        data: { manualOutOfStock: dto.manualOutOfStock },
+        include: { variants: { orderBy: { volumeMl: 'asc' } } },
+      });
+    } catch {
+      throw new NotFoundException('محصول پیدا نشد');
+    }
+  }
+
+  /**
+   * Real visitor analytics from the shop's own pageview beacons:
+   * sessions online in the last 5 minutes, and distinct-session
+   * visitors + pageviews for today / 7 days / 30 days (Tehran days).
+   * Counting starts at this feature's launch — earlier days honestly
+   * read zero, because nothing was recorded before the beacon existed.
+   */
+  @Get('analytics')
+  async analyticsSummary() {
+    if (!this.analytics) {
+      throw new NotFoundException('بخش آمار بازدید در دسترس نیست');
+    }
+    return this.analytics.summary();
+  }
+
+  /**
+   * Customer list for the panel: one row per customer (account when
+   * present, otherwise phone), with order count and total spent.
+   * Cancelled orders are excluded — they are not purchases.
+   */
+  @Get('customers')
+  async customers() {
+    const orders = await this.prisma.order.findMany({
+      where: { status: { not: OrderStatus.CANCELLED } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        userId: true,
+        customerName: true,
+        phone: true,
+        customerEmail: true,
+        totalToman: true,
+        createdAt: true,
+      },
+    });
+    return aggregateCustomers(orders);
+  }
+
+  /** All discount codes with their live usage counters. */
+  @Get('discount-codes')
+  discountCodes() {
+    return this.prisma.discountCode.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * Create a discount code. `value` means percent for PERCENT codes
+   * (1–90, the same ceiling as product discounts) and تومان for FIXED
+   * codes (at least ۱۰۰۰, so a typo cannot gift a whole basket). The
+   * legacy `percent` column is mirrored so older readers stay correct.
+   */
+  @Post('discount-codes')
+  async createDiscountCode(@Body() dto: CreateDiscountCodeDto) {
+    if (dto.type === DiscountCodeType.PERCENT && dto.value > MAX_DISCOUNT_PERCENT) {
+      throw new BadRequestException(
+        `درصد کد تخفیف نمی‌تواند بیشتر از ${MAX_DISCOUNT_PERCENT} باشد`,
+      );
+    }
+    if (dto.type === DiscountCodeType.FIXED && dto.value < 1000) {
+      throw new BadRequestException('مبلغ کد تخفیف ثابت باید دست‌کم ۱٬۰۰۰ تومان باشد');
+    }
+    let expiresAt: Date | null = null;
+    if (dto.expiresAt) {
+      expiresAt = new Date(dto.expiresAt);
+      if (Number.isNaN(expiresAt.getTime())) {
+        throw new BadRequestException('تاریخ انقضای کد تخفیف معتبر نیست');
+      }
+    }
+    const code = dto.code.trim();
+    const existing = await this.prisma.discountCode.findUnique({
+      where: { code },
+    });
+    if (existing) {
+      throw new BadRequestException('این کد تخفیف قبلاً ساخته شده است');
+    }
+    return this.prisma.discountCode.create({
+      data: {
+        code,
+        type: dto.type,
+        value: dto.value,
+        percent: dto.type === DiscountCodeType.PERCENT ? dto.value : 0,
+        minOrderToman: dto.minOrderToman ?? null,
+        maxUses: dto.maxUses ?? null,
+        expiresAt,
+      },
+    });
+  }
+
+  /** Activate/deactivate a code without losing its usage history. */
+  @Patch('discount-codes/:id')
+  async updateDiscountCode(
+    @Param('id') id: string,
+    @Body() dto: UpdateDiscountCodeDto,
+  ) {
+    try {
+      return await this.prisma.discountCode.update({
+        where: { id },
+        data: { isActive: dto.isActive },
+      });
+    } catch {
+      throw new NotFoundException('کد تخفیف پیدا نشد');
+    }
+  }
+
+  @Delete('discount-codes/:id')
+  async deleteDiscountCode(@Param('id') id: string) {
+    try {
+      await this.prisma.discountCode.delete({ where: { id } });
+      return { deleted: true };
+    } catch {
+      throw new NotFoundException('کد تخفیف پیدا نشد');
     }
   }
 }

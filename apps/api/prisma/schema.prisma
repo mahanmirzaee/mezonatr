@@ -96,6 +96,12 @@ model Product {
   // see products/product-rules.ts. The raw variant prices in the DB are
   // never rewritten by a discount.
   discountPercent Int             @default(0)
+  // Manual «ناموجود» switch: when the admin ticks it, every variant of
+  // this product reads OUT_OF_STOCK on the public API and order
+  // creation rejects it, regardless of the stored stock counts. It is
+  // an override layered on top of the automatic stock=0 state, for the
+  // days the physical shelf is empty before the numbers are updated.
+  manualOutOfStock Boolean        @default(false)
   isBestseller   Boolean          @default(false)
   isNew          Boolean          @default(false)
   // Explicit display order inside the «تازه‌ترین‌ها» row (1 = first).
@@ -186,13 +192,50 @@ enum PackType {
   GIFT
 }
 
+enum DiscountCodeType {
+  PERCENT
+  FIXED
+}
+
+/**
+ * Checkout discount code. `type`+`value` are the source of truth:
+ * PERCENT takes `value` as a whole percent (1–90), FIXED takes it as a
+ * تومان amount. The legacy `percent` column is kept and mirrored on
+ * writes (PERCENT → value, FIXED → 0) so older code paths reading it
+ * keep working; the migration backfilled `value` from it. `usedCount`
+ * is only ever incremented inside the order-creation transaction,
+ * conditionally on `usedCount < maxUses`, so a capped code can never
+ * overshoot under simultaneous checkouts.
+ */
 model DiscountCode {
-  id        String    @id @default(cuid())
-  code      String    @unique
-  percent   Int
-  isActive  Boolean   @default(true)
-  expiresAt DateTime?
-  createdAt DateTime  @default(now())
+  id            String           @id @default(cuid())
+  code          String           @unique
+  type          DiscountCodeType @default(PERCENT)
+  value         Int              @default(0)
+  percent       Int
+  minOrderToman Int?
+  maxUses       Int?
+  usedCount     Int              @default(0)
+  isActive      Boolean          @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime         @default(now())
+}
+
+/**
+ * First-party pageview for the admin visitor analytics. Deliberately
+ * minimal: a random per-tab session id (sessionStorage on the client)
+ * and the path — no IP address, no user agent, no fingerprinting.
+ * «Online» and visitor counts are distinct-session counts over time
+ * windows; rows older than 90 days are cleaned up opportunistically.
+ */
+model PageView {
+  id        String   @id @default(cuid())
+  sessionId String
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([sessionId, createdAt])
 }
 
 enum EmailOutboxStatus {

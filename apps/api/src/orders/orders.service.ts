@@ -13,10 +13,14 @@ import { effectivePriceToman } from '../products/product-rules';
 import { CreateOrderDto, TrackOrderDto } from './orders.dto';
 import {
   calculateTotals,
+  codePercent,
+  couponDiscountToman,
+  couponProblem,
   generateOrderNumber,
   generateTrackingCode,
   initialStatusFor,
   paymentMethodForCity,
+  type DiscountCodeLike,
 } from './order-rules';
 
 /** One generic answer for every tracking mismatch (see track()). */
@@ -163,6 +167,13 @@ export class OrdersService {
           `قیمت «${variant.product.nameFa}» هنوز مشخص نشده و قابل سفارش نیست`,
         );
       }
+      if (variant.product.manualOutOfStock) {
+        // The admin's manual «ناموجود» switch wins over the stored
+        // stock numbers: the shelf is empty even if the count is stale.
+        throw new BadRequestException(
+          `«${variant.product.nameFa}» در حال حاضر ناموجود است`,
+        );
+      }
       // Stock must cover the variant's TOTAL across packs, not just
       // this line; the conditional in-transaction decrement re-checks
       // per line, so two pack lines can never oversell together.
@@ -183,18 +194,33 @@ export class OrdersService {
       };
     });
 
-    let discountPercent = 0;
-    if (dto.discountCode) {
-      const code = await this.prisma.discountCode.findUnique({
-        where: { code: dto.discountCode.trim() },
+    // Discount code: validated against the REAL subtotal (server-side
+    // line prices), then applied as percent or fixed تومان. The usage
+    // counter is only incremented inside the order transaction below,
+    // conditionally on the cap, so failed or capped-out checkouts
+    // never consume a use.
+    const subtotalToman = lines.reduce(
+      (sum, line) => sum + line.quantity * line.unitPriceToman,
+      0,
+    );
+    let coupon: DiscountCodeLike | null = null;
+    let appliedCode: string | undefined;
+    if (dto.discountCode?.trim()) {
+      appliedCode = dto.discountCode.trim();
+      coupon = await this.prisma.discountCode.findUnique({
+        where: { code: appliedCode },
       });
-      if (!code || !code.isActive || (code.expiresAt && code.expiresAt < new Date())) {
-        throw new BadRequestException('کد تخفیف معتبر نیست');
+      const problem = couponProblem(coupon, subtotalToman);
+      if (problem) {
+        throw new BadRequestException(problem);
       }
-      discountPercent = code.percent;
     }
 
-    const totals = calculateTotals(lines, discountPercent);
+    const totals = calculateTotals(
+      lines,
+      coupon ? codePercent(coupon) : 0,
+      coupon?.type === 'FIXED' ? couponDiscountToman(coupon, subtotalToman) : 0,
+    );
     const paymentMethod = paymentMethodForCity(dto.city);
     const customerEmail = await this.resolveCustomerEmail(dto, userId);
     // The order is a gift iff at least one line carries the gift pack.
@@ -212,6 +238,27 @@ export class OrdersService {
       const trackingCode = generateTrackingCode();
       try {
         const order = await this.prisma.$transaction(async (tx) => {
+          if (coupon && appliedCode) {
+            // Atomic usage increment: succeeds only while the code is
+            // still active and under its cap at THIS moment. count 0
+            // means a simultaneous checkout took the last use (or the
+            // admin just deactivated it) — the whole order rolls back.
+            const incremented = await tx.discountCode.updateMany({
+              where: {
+                code: appliedCode,
+                isActive: true,
+                ...(coupon.maxUses != null
+                  ? { usedCount: { lt: coupon.maxUses } }
+                  : {}),
+              },
+              data: { usedCount: { increment: 1 } },
+            });
+            if (incremented.count !== 1) {
+              throw new BadRequestException(
+                'سقف استفاده از این کد تخفیف پر شده است',
+              );
+            }
+          }
           for (const line of lines) {
             // Conditional decrement: succeeds only if stock still covers the
             // quantity at THIS moment, inside the transaction. count === 0
@@ -239,7 +286,7 @@ export class OrdersService {
               discountToman: totals.discountToman,
               totalToman: totals.totalToman,
               giftAtomizer: totals.giftAtomizer,
-              discountCode: dto.discountCode,
+              discountCode: appliedCode,
               orderNumber,
               trackingCode,
               customerEmail,
@@ -313,6 +360,39 @@ export class OrdersService {
     }
     // Unreachable: the loop either returns or rethrows on its last pass.
     throw new BadRequestException('ثبت سفارش انجام نشد؛ دوباره تلاش کنید');
+  }
+
+  /**
+   * Checkout «اعمال کد» preview: validates a code against the basket
+   * subtotal the CLIENT reports and returns the تومان it would take
+   * off. The amount is advisory only — order creation re-reads the
+   * code and re-computes everything from server-side prices, so a
+   * forged preview can never change what an order actually charges.
+   * A missing and a deactivated code share one generic answer, so the
+   * endpoint never reveals which codes exist.
+   */
+  async validateCoupon(rawCode: string, subtotalRaw?: number) {
+    const code = rawCode?.trim();
+    if (!code) {
+      throw new BadRequestException('کد تخفیف را وارد کنید');
+    }
+    const subtotalToman = Math.min(
+      1_000_000_000,
+      Math.max(0, Math.trunc(subtotalRaw ?? 0)),
+    );
+    const found = await this.prisma.discountCode.findUnique({
+      where: { code },
+    });
+    const problem = couponProblem(found, subtotalToman);
+    if (problem || !found) {
+      throw new BadRequestException(problem ?? 'کد تخفیف معتبر نیست');
+    }
+    return {
+      code: found.code,
+      type: found.type,
+      value: found.value,
+      discountToman: couponDiscountToman(found, subtotalToman),
+    };
   }
 
   /**

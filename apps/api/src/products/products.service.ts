@@ -47,18 +47,29 @@ export function stockStatus(stock: number): StockStatus {
  * no count, and nothing derived from the count beyond the three-state
  * status. The cart UI caps quantity at the per-line order limit (20)
  * and the server re-checks real stock at checkout.
+ *
+ * The admin's manual «ناموجود» switch (Product.manualOutOfStock)
+ * overrides the counts entirely: every variant reads OUT_OF_STOCK
+ * even while its stored stock is still positive, because the physical
+ * shelf can be empty before the numbers are updated. Order creation
+ * enforces the same flag server-side.
  */
 export function toPublicProduct<
-  T extends { variants: Array<Record<string, unknown> & { stock: number }> },
+  T extends {
+    manualOutOfStock?: boolean | null;
+    variants: Array<Record<string, unknown> & { stock: number }>;
+  },
 >(product: T) {
+  const manualOut = product.manualOutOfStock === true;
   return {
     ...product,
+    manualOutOfStock: manualOut,
     variants: product.variants.map((variant) => {
       const { stock, ...rest } = variant;
       return {
         ...rest,
-        stockStatus: stockStatus(stock),
-        inStock: stock > 0,
+        stockStatus: manualOut ? 'OUT_OF_STOCK' : stockStatus(stock),
+        inStock: !manualOut && stock > 0,
       };
     }),
   };
